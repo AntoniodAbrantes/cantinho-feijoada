@@ -1,7 +1,7 @@
 import { calcPedido } from "./calc";
 import { conta, type Canal, type Pedido } from "./types";
 
-const ZERO = { pedidos: 0, bruto: 0, desconto: 0, liquido: 0, taxaEntrega: 0, cobrado: 0, taxasIfood: 0, taxaPagamento: 0, custo: 0, recebido: 0, lucro: 0, maoDeObra: 0, pesoG: 0 };
+const ZERO = { pedidos: 0, bruto: 0, desconto: 0, liquido: 0, taxaEntrega: 0, cobrado: 0, taxasIfood: 0, taxaPagamento: 0, custo: 0, recebido: 0, lucro: 0, maoDeObra: 0, pesoG: 0, potesExtra: 0, custoPotesExtra: 0 };
 export type Resumo = typeof ZERO & { margem: number; ticket: number; pctDesconto: number };
 
 export function resumo(pedidos: Pedido[]): Resumo {
@@ -11,7 +11,7 @@ export function resumo(pedidos: Pedido[]): Resumo {
     const t = calcPedido(p);
     r.pedidos++;
     r.taxaEntrega += p.taxaEntrega;
-    for (const k of ["bruto", "desconto", "liquido", "cobrado", "taxasIfood", "taxaPagamento", "custo", "recebido", "lucro", "maoDeObra", "pesoG"] as const) r[k] += t[k];
+    for (const k of ["bruto", "desconto", "liquido", "cobrado", "taxasIfood", "taxaPagamento", "custo", "recebido", "lucro", "maoDeObra", "pesoG", "potesExtra", "custoPotesExtra"] as const) r[k] += t[k];
   }
   return {
     ...r,

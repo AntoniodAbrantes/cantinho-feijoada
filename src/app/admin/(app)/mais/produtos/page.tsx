@@ -4,8 +4,9 @@ import { collection, limit, onSnapshot, orderBy, query } from "firebase/firestor
 import { fb } from "@/lib/firebase";
 import { brl, dataBr, diaLocal, kgNum } from "@/lib/format";
 import { opsProduto } from "@/lib/produto";
+import { custoFicha } from "@/lib/calc";
 import { novoId, useStore } from "@/lib/store";
-import type { Categoria, Produto } from "@/lib/types";
+import type { Categoria, FichaTecnica, Produto } from "@/lib/types";
 import { Botao, Chips, Esqueleto, Estimativa, Rotulo, cx } from "@/components/ui";
 import { Interruptor, Texto, Valor } from "@/components/campos";
 import { Folha } from "@/components/folha";
@@ -14,6 +15,7 @@ import { Titulo } from "@/components/voltar";
 const CATEGORIAS: { v: Categoria; t: string }[] = [
   { v: "feijoada", t: "Feijoada" },
   { v: "adicional", t: "Adicional" },
+  { v: "petisco", t: "Petisco" },
   { v: "bebida", t: "Bebida" },
 ];
 
@@ -54,7 +56,7 @@ export default function Produtos() {
                   </span>
                   <span className="num text-right">
                     <span className={cx("block", p.ativoWhatsapp ? "text-zap" : "text-creme-3 line-through")}>{brl(p.precoWhatsapp)}</span>
-                    <span className={cx("block", p.ativoIfood ? "text-ifood" : "text-creme-3 line-through")}>{brl(p.precoIfood)}</span>
+                    <span className={cx("block", p.ativoIfood && p.precoIfood > 0 ? "text-ifood" : "text-creme-3 line-through")}>{brl(p.precoIfood)}</span>
                   </span>
                 </button>
               </li>
@@ -88,12 +90,14 @@ function Editor({ inicial, onSalvar, onFechar }: { inicial: Produto; onSalvar: (
         {!inicial.id && <Chips rotulo="Categoria" valor={p.categoria} onChange={(categoria) => setP({ ...p, categoria })} opcoes={CATEGORIAS} />}
         <Texto rotulo="Nome" valor={p.nome} onChange={(nome) => setP({ ...p, nome })} />
         <Texto rotulo="Nome curto (botão do pedido)" valor={p.curto} onChange={(curto) => setP({ ...p, curto })} />
+        {(p.categoria === "petisco" || p.descricao) && <Texto rotulo="Descrição (aparece no site)" valor={p.descricao ?? ""} onChange={(descricao) => setP({ ...p, descricao })} />}
         <div className="grid grid-cols-2 gap-3">
           <Valor rotulo="Preço WhatsApp" valor={p.precoWhatsapp} onChange={(precoWhatsapp) => setP({ ...p, precoWhatsapp })} />
           <Valor rotulo="Preço iFood" valor={p.precoIfood} onChange={(precoIfood) => setP({ ...p, precoIfood })} />
         </div>
         <Interruptor rotulo="Vende no WhatsApp" ligado={p.ativoWhatsapp} onChange={(ativoWhatsapp) => setP({ ...p, ativoWhatsapp })} />
         <Interruptor rotulo="Vende no iFood" ligado={p.ativoIfood} onChange={(ativoIfood) => setP({ ...p, ativoIfood })} />
+        {p.ativoIfood && !p.precoIfood && <p className="-mt-2 text-sm text-creme-3">Sem preço do iFood, não aparece no canal iFood.</p>}
         <Interruptor rotulo="Vende no site (preço do WhatsApp)" ligado={!!p.ativoSite} onChange={(ativoSite) => setP({ ...p, ativoSite })} />
         {p.ativoSite && <Interruptor rotulo="Esgotado no site" ligado={!!p.esgotadoSite} onChange={(esgotadoSite) => setP({ ...p, esgotadoSite })} destaque />}
 
@@ -105,6 +109,8 @@ function Editor({ inicial, onSalvar, onFechar }: { inicial: Produto; onSalvar: (
             </div>
             <Interruptor rotulo="Embalagem é estimativa" ligado={est("embalagem")} onChange={(v) => marcar("embalagem", v)} destaque />
           </>
+        ) : p.ficha ? (
+          <Ficha f={p.ficha} onChange={(ficha) => setP({ ...p, ficha, custo: custoFicha(ficha) })} />
         ) : (
           <>
             <Valor rotulo={p.categoria === "bebida" ? "Custo por unidade" : "Custo"} valor={p.custo} onChange={(custo) => setP({ ...p, custo })} />
@@ -129,5 +135,37 @@ function Editor({ inicial, onSalvar, onFechar }: { inicial: Produto; onSalvar: (
         Salvar
       </Botao>
     </Folha>
+  );
+}
+
+// Ficha técnica: custo da porção = total da receita × unidades por porção ÷ rendimento + embalagem.
+function Ficha({ f, onChange }: { f: FichaTecnica; onChange: (f: FichaTecnica) => void }) {
+  const total = f.itens.reduce((s, i) => s + i.custo, 0);
+  const item = (n: number, mud: Partial<FichaTecnica["itens"][number]>) => onChange({ ...f, itens: f.itens.map((x, k) => (k === n ? { ...x, ...mud } : x)) });
+  return (
+    <div className="flex flex-col gap-3 rounded-[var(--radius-ctl)] bg-tisna p-3">
+      <Rotulo>Ficha técnica</Rotulo>
+      {f.itens.map((i, n) => (
+        <div key={n} className="flex flex-col gap-2 border-b border-linha pb-3">
+          <div className="grid grid-cols-[1fr_9rem] gap-2">
+            <Texto rotulo="Insumo" valor={i.nome} onChange={(nome) => item(n, { nome })} />
+            <Valor rotulo="Custo na receita" valor={i.custo} onChange={(custo) => item(n, { custo })} />
+          </div>
+          <div className="flex items-end gap-2">
+            <Texto rotulo="Quantidade e preço" valor={i.detalhe} onChange={(detalhe) => item(n, { detalhe })} className="flex-1" />
+            <Botao variante="fantasma" onClick={() => onChange({ ...f, itens: f.itens.filter((_, k) => k !== n) })} className="text-base">Tirar</Botao>
+          </div>
+        </div>
+      ))}
+      <Botao variante="fantasma" onClick={() => onChange({ ...f, itens: [...f.itens, { nome: "", detalhe: "", custo: 0 }] })}>Mais um insumo</Botao>
+      <div className="grid grid-cols-3 gap-2">
+        <Valor rotulo="Rende (un)" valor={f.rendimento} onChange={(rendimento) => onChange({ ...f, rendimento })} prefixo="" casas={0} />
+        <Valor rotulo="Un por porção" valor={f.porPorcao} onChange={(porPorcao) => onChange({ ...f, porPorcao })} prefixo="" casas={0} />
+        <Valor rotulo="Embalagem" valor={f.embalagem} onChange={(embalagem) => onChange({ ...f, embalagem })} />
+      </div>
+      <p className="text-creme-2">
+        Receita {brl(total)} · {f.rendimento ? brl(Math.round(total / f.rendimento)) : "—"} por unidade · <span className="font-semibold text-creme">porção {brl(custoFicha(f))}</span>
+      </p>
+    </div>
   );
 }

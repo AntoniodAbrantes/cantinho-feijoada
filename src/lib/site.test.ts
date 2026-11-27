@@ -13,6 +13,12 @@ describe("cardápio do site", () => {
     expect(itens.map((i) => [i.id, i.preco])).toContainEqual(["feijoada-2", 7490]);
     expect(itens.map((i) => [i.id, i.preco])).toContainEqual(["coca-1l", 1200]);
   });
+  it("bolinho a R$ 29,90 com descrição, pedido sozinho", () => {
+    const b = itens.find((i) => i.id === "bolinho-feijoada")!;
+    expect([b.preco, b.categoria, b.esgotado]).toEqual([2990, "petisco", false]);
+    expect(b.descricao).not.toMatch(/feijoada por dentro/);
+    expect(erroCarrinho({ "bolinho-feijoada": 1 }, itens, 0)).toBeNull();
+  });
   it("feijoada esgota quando a panela não tem o peso dela", () => {
     const pouca = cardapioSite(produtos, [], 700);
     expect(pouca.find((i) => i.id === "feijoada-individual")!.esgotado).toBe(false);

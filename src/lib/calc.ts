@@ -1,4 +1,4 @@
-import type { Canal, FormaPagamento, ItemPedido, PedidoBase, Premissas, Producao, Produto } from "./types";
+import type { Canal, FichaTecnica, FormaPagamento, ItemPedido, PedidoBase, Premissas, Producao, Produto } from "./types";
 
 export const pct = (valor: number, bp: number) => Math.round((valor * bp) / 10000);
 
@@ -21,6 +21,10 @@ export function custoPorcao(produto: Pick<Produto, "pesoFeijoadaG" | "embalagem"
   const maoDeObra = Math.round((produto.pesoFeijoadaG * maoDeObraKg) / 1000);
   return { comida, embalagem: produto.embalagem, maoDeObra, total: comida + produto.embalagem + maoDeObra };
 }
+
+// Custo da porção pela ficha técnica: arredonda só no fim.
+export const custoFicha = (f: FichaTecnica) =>
+  (f.rendimento > 0 ? Math.round((f.itens.reduce((s, i) => s + i.custo, 0) * f.porPorcao) / f.rendimento) : 0) + f.embalagem;
 
 export const taxasIfoodBp = (p: Premissas) => p.ifoodComissaoBp.valor + p.ifoodOnlineBp.valor;
 
@@ -55,12 +59,14 @@ export function calcPedido(ped: PedidoBase) {
     if (ped.pagamento === "ifood_online") taxasIfood += pct(cobrado, ped.taxas.onlineBp);
   }
   const taxaPagamento = pct(cobrado, ped.taxas.pagamentoBp);
-  const custo = ped.itens.reduce((s, i) => s + i.qtd * (i.custo - (ped.semPote ? (i.embalagem ?? 0) : 0)), 0) + ped.custoEntrega;
+  const potesExtra = ped.poteExtra?.qtd ?? 0;
+  const custoPotesExtra = potesExtra * (ped.poteExtra?.custo ?? 0);
+  const custo = ped.itens.reduce((s, i) => s + i.qtd * (i.custo - (ped.semPote ? (i.embalagem ?? 0) : 0)), 0) + ped.custoEntrega + custoPotesExtra;
   const recebido = cobrado - taxasIfood - taxaPagamento;
   const lucro = recebido - custo;
   const maoDeObra = ped.itens.reduce((s, i) => s + i.qtd * i.maoDeObra, 0);
   const pesoG = ped.itens.reduce((s, i) => s + i.qtd * i.pesoG, 0);
-  return { bruto, desconto, liquido, cobrado, taxasIfood, taxaPagamento, custo, recebido, lucro, margem: cobrado ? lucro / cobrado : 0, maoDeObra, pesoG };
+  return { bruto, desconto, liquido, cobrado, taxasIfood, taxaPagamento, custo, recebido, lucro, margem: cobrado ? lucro / cobrado : 0, maoDeObra, pesoG, potesExtra, custoPotesExtra };
 }
 export type Totais = ReturnType<typeof calcPedido>;
 

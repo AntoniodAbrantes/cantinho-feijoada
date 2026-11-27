@@ -4,7 +4,7 @@ import { increment } from "firebase/firestore";
 import { lucroCanal } from "@/lib/calc";
 import { baixarCsv } from "@/lib/csv";
 import { brl, dataBr, diaLocal, nomeDia, pctFmt, reais } from "@/lib/format";
-import { resumo } from "@/lib/painel";
+import { caixaVendas } from "@/lib/pagamento";
 import { novoId, useStore } from "@/lib/store";
 import type { CategoriaCompra, Compra, Produto } from "@/lib/types";
 import { Botao, Chips, Dinheiro, Esqueleto, Estimativa, EtiquetaCanal, Painel, Rotulo, Vazio } from "@/components/ui";
@@ -31,7 +31,7 @@ export default function Caixa() {
         <Esqueleto className="h-64" />
       </div>
     );
-  const recebido = resumo(pedidos).recebido;
+  const { entrou: recebido, aReceber } = caixaVendas(pedidos);
   const gasto = compras.reduce((s, c) => s + c.valor, 0);
   return (
     <div className="flex flex-col gap-6">
@@ -42,6 +42,7 @@ export default function Caixa() {
         <p className="mt-1 text-creme-2">
           {brl(recebido)} recebidos nas vendas (já sem taxas) − {brl(gasto)} em compras
         </p>
+        {aReceber > 0 && <p className="text-creme-3">Fora do saldo: {brl(aReceber)} a receber de encomendas.</p>}
       </section>
       <Chips rotulo="Seção" valor={aba} onChange={setAba} opcoes={[{ v: "compras", t: "Compras" }, { v: "bebidas", t: "Bebidas" }]} />
       {aba === "compras" ? <Compras /> : <Bebidas />}
@@ -138,6 +139,16 @@ function EditorCompra({ inicial, onSalvar, onFechar }: { inicial: Compra; onSalv
           <Chips rotulo="Categoria" valor={c.categoria} onChange={(categoria) => setC({ ...c, categoria })} opcoes={CATEGORIAS} />
           {c.categoria === "bebidas" && !inicial.id && <p className="text-sm text-creme-3">Depois dá entrada nas latas e garrafas na aba Bebidas, pro estoque bater.</p>}
           <Texto rotulo="Observação" valor={c.obs} onChange={(obs) => setC({ ...c, obs })} />
+          {c.itens && (
+            <ul className="flex flex-col gap-1 text-sm">
+              {c.itens.map((i, n) => (
+                <li key={n} className="flex justify-between gap-3 text-creme-2">
+                  <span>{i.nome} · {i.qtd.toLocaleString("pt-BR")} {i.unidade} × {brl(i.preco)} · {i.para}</span>
+                  <span className="num">{brl(i.valor)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
         <div className="mt-4 grid grid-cols-2 gap-3">
           {inicial.id ? <Botao variante="perigo" onClick={() => setApagar(true)}>Apagar</Botao> : <span />}

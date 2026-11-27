@@ -24,6 +24,19 @@ describe("consumo", () => {
   });
 });
 
+describe("pote a mais", () => {
+  const extra = { tipo: "arroz-500", embalagemId: "pote-500", qtd: 2, custo: 0 };
+  it("sai do estoque junto com a receita, sem contar duas vezes", () => {
+    expect(consumo({ ...ped([["feijoada-individual", 1]]), poteExtra: extra }, produtos, semSaco, hoje)).toEqual({ "pote-500": 3, "pote-250": 1 });
+  });
+  it("sai mesmo com \"usou pote? não\" e muda a chave", () => {
+    const a = ped([["feijoada-individual", 1]]);
+    expect(consumo({ ...a, semPote: true, poteExtra: extra }, produtos, semSaco, hoje)).toEqual({ "pote-500": 2 });
+    expect(chave({ ...a, poteExtra: extra }, hoje)).not.toBe(chave(a, hoje));
+    expect(chave({ ...a, poteExtra: null }, hoje)).toBe(chave(a, hoje));
+  });
+});
+
 describe("sem pote", () => {
   const a = ped([["feijoada-2", 1]]);
   it("só o saco sai do estoque e a chave muda", () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { baixaEstoque, calcPedido, projecao, custoInsumo, custoPorKg, custoProducao, custoPorcao, itemDoProduto, lucroCanal, mensalidadeIfood, precoMinimo, totalProducao } from "./calc";
-import { cenarios, premissas as p, producoes, produtos } from "@/data/seed";
+import { baixaEstoque, calcPedido, custoFicha, projecao, custoInsumo, custoPorKg, custoProducao, custoPorcao, itemDoProduto, lucroCanal, mensalidadeIfood, precoMinimo, totalProducao } from "./calc";
+import { cenarios, compra26nov, diferencaNota, fichaBolinho, premissas as p, producoes, produtos } from "@/data/seed";
 import type { PedidoBase } from "./types";
 
 const prod = (id: string) => produtos.find((x) => x.id === id)!;
@@ -90,9 +90,43 @@ describe("pedido", () => {
     expect(sem.cobrado).toBe(com.cobrado);
   });
 
+  it("pote a mais entra no custo e não no cobrado", () => {
+    const com = calcPedido(ped({ poteExtra: { tipo: "500", embalagemId: "pote-500", qtd: 1, custo: 120 } }));
+    const sem = calcPedido(ped({}));
+    expect(com.custo - sem.custo).toBe(120);
+    expect(com.cobrado).toBe(sem.cobrado);
+    expect(com.potesExtra).toBe(1);
+  });
+
+  it("pote a mais vale junto com \"usou pote? não\"", () => {
+    const t = calcPedido(ped({ semPote: true, poteExtra: { tipo: "arroz-250", embalagemId: "pote-250", qtd: 2, custo: 50 } }));
+    expect(t.custo).toBe(calcPedido(ped({ semPote: true })).custo + 100);
+  });
+
+  it("bolinho: R$ 29,90 no WhatsApp e no site, custo de R$ 18,71", () => {
+    const b = itemDoProduto(prod("bolinho-feijoada"), "site", 1, custoKg, p);
+    expect([b.preco, b.custo]).toEqual([2990, 1871]);
+    expect(calcPedido(ped({ canal: "site", itens: [b], taxaEntrega: 0, custoEntrega: 0 })).lucro).toBe(2990 - 1871);
+  });
+
   it("baixa de estoque só das bebidas", () => {
     const itens = [ind("whatsapp", 2), itemDoProduto(prod("coca-lata"), "whatsapp", 3, custoKg, p), itemDoProduto(prod("coca-lata"), "whatsapp", 1, custoKg, p)];
     expect(baixaEstoque(itens)).toEqual({ "coca-lata": 4 });
+  });
+});
+
+describe("ficha técnica e nota", () => {
+  it("bolinho: receita R$ 94,24, porção de 5 = R$ 18,71", () => {
+    expect(fichaBolinho.itens.reduce((s, i) => s + i.custo, 0)).toBe(9424);
+    expect(custoFicha(fichaBolinho)).toBe(1871);
+    expect(prod("bolinho-feijoada").custo).toBe(custoFicha(fichaBolinho));
+  });
+
+  it("nota de 26/11 soma R$ 458,59: feijoada 305,96 e bolinho 152,63", () => {
+    expect(diferencaNota(compra26nov)).toBe(0);
+    const para = (x: string) => compra26nov.itens!.filter((i) => i.para === x).reduce((s, i) => s + i.valor, 0);
+    expect([para("Feijoada"), para("Bolinho")]).toEqual([30596, 15263]);
+    expect(diferencaNota({ ...compra26nov, valor: 45900 })).toBe(41);
   });
 });
 

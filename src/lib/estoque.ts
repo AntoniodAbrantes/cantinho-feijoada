@@ -2,7 +2,7 @@
 import { conta, type ConfigEstoque, type Embalagem, type Pedido, type Produto, type TipoMovimento } from "./types";
 
 type Mapa = Record<string, number>;
-type PedidoPotes = Pick<Pedido, "itens" | "status" | "dia" | "semPote">;
+type PedidoPotes = Pick<Pedido, "itens" | "status" | "dia" | "semPote" | "poteExtra">;
 
 export const NOME_TIPO: Record<TipoMovimento, string> = { venda: "Venda", compra: "Compra", ajuste: "Ajuste", cancelamento: "Cancelamento" };
 
@@ -14,7 +14,8 @@ export function chave(p: PedidoPotes | null, hoje: string) {
   if (!p || !tiraPote(p, hoje)) return "";
   const itens: Mapa = {};
   for (const i of p.itens) if (i.qtd > 0) itens[i.produtoId] = (itens[i.produtoId] ?? 0) + i.qtd;
-  return Object.keys(itens).sort().map((id) => `${id}:${itens[id]}`).join(",") + (p.semPote ? "|sem-pote" : "");
+  const extra = p.poteExtra?.qtd ? `|+${p.poteExtra.embalagemId}:${p.poteExtra.qtd}` : "";
+  return Object.keys(itens).sort().map((id) => `${id}:${itens[id]}`).join(",") + (p.semPote ? "|sem-pote" : "") + extra;
 }
 
 // Potes que o pedido tira do estoque, pela receita de cada produto e o saco da entrega.
@@ -24,6 +25,8 @@ export function consumo(p: PedidoPotes | null, produtos: Pick<Produto, "id" | "p
   const soma = (id: string, q: number) => id && q && (out[id] = (out[id] ?? 0) + q);
   // Sem pote (cliente trouxe o dele): só o saco da entrega sai.
   if (!p.semPote) for (const i of p.itens) for (const parte of produtos.find((x) => x.id === i.produtoId)?.potes ?? []) soma(parte.embalagemId, i.qtd);
+  // Pote a mais sai mesmo com "Usou pote? Não": é pote que foi junto, fora da receita.
+  if (p.poteExtra?.qtd) soma(p.poteExtra.embalagemId, p.poteExtra.qtd);
   if (cfg.sacoPorPedido) soma(cfg.sacoId, 1);
   return out;
 }

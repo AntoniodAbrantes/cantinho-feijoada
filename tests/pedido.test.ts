@@ -65,6 +65,13 @@ describe("pedido do site", () => {
     expect((await db.doc("produtos/coca-lata").get()).get("estoque")).toBe(12);
   });
 
+  it("bolinho sozinho pelo site a R$ 29,90, com o custo da ficha", async () => {
+    const r = await pedir({ itens: { "bolinho-feijoada": 1 }, cliente });
+    expect(r.status).toBe(200);
+    const [p] = await pedidosSalvos();
+    expect(p.itens.map((i: { produtoId: string; preco: number; custo: number }) => [i.produtoId, i.preco, i.custo])).toEqual([["bolinho-feijoada", 2990, 1871]]);
+  });
+
   it("número segue a sequência", async () => {
     await pedir({ itens: { "adicional-arroz": 1 }, cliente });
     const r = await pedir({ itens: { "adicional-arroz": 1 }, cliente: { ...cliente, telefone: "83988887777" } });

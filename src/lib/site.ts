@@ -15,6 +15,7 @@ export interface ItemSite {
   pesoG: number;
   esgotado: boolean;
   livre?: number; // bebida: estoque menos o que está reservado em pedido "novo"
+  descricao?: string;
 }
 
 export interface DadosSite {
@@ -38,7 +39,7 @@ export function cardapioSite(produtos: Produto[], pedidosFds: Pedido[], restaG: 
     .map((p) => {
       const livre = p.categoria === "bebida" ? Math.max(0, (p.estoque ?? 0) - (reservado[p.id] ?? 0)) : undefined;
       const esgotado = !!p.esgotadoSite || (p.categoria === "feijoada" && restaG < p.pesoFeijoadaG) || livre === 0;
-      return { id: p.id, nome: p.nome, categoria: p.categoria, preco: p.precoWhatsapp, pesoG: p.pesoFeijoadaG, esgotado, ...(livre !== undefined && { livre }) };
+      return { id: p.id, nome: p.nome, categoria: p.categoria, preco: p.precoWhatsapp, pesoG: p.pesoFeijoadaG, esgotado, ...(livre !== undefined && { livre }), ...(p.descricao && { descricao: p.descricao }) };
     });
 }
 

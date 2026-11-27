@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { brl, dataBr, kg, nomeDia, pctFmt } from "@/lib/format";
 import { porCanal, porProduto, porDia, resumo } from "@/lib/painel";
+import { caixaVendas } from "@/lib/pagamento";
 import { abaixoDoMinimo, nomeCurto, potesUsados } from "@/lib/estoque";
 import { panela } from "@/lib/pedido";
 import { useStore } from "@/lib/store";
@@ -94,6 +95,11 @@ export default function PainelPage() {
             <Linha rotulo="Custo" nota="comida, embalagem, mão de obra e entrega">
               <Dinheiro valor={-r.custo} />
             </Linha>
+            {r.potesExtra > 0 && (
+              <Linha rotulo="Potes a mais" nota={`${r.potesExtra} ${r.potesExtra === 1 ? "pote" : "potes"} no período, já no custo`}>
+                <Dinheiro valor={-r.custoPotesExtra} />
+              </Linha>
+            )}
             <Linha rotulo="Ticket médio">
               <Dinheiro valor={r.ticket} />
             </Linha>
@@ -191,6 +197,7 @@ function Potes({ pedidos, hoje }: { pedidos: Pedido[]; hoje: string }) {
   const usados = potesUsados(pedidos, produtos, estoque, hoje);
   const total = Object.values(usados).reduce((s, q) => s + q, 0);
   const semPote = pedidos.filter((p) => p.semPote && conta(p.status)).length;
+  const extra = pedidos.reduce((s, p) => s + (conta(p.status) && p.dia <= hoje ? (p.poteExtra?.qtd ?? 0) : 0), 0);
   return (
     <Painel>
       <Rotulo className="mb-1">Potes usados · {total}</Rotulo>
@@ -199,6 +206,7 @@ function Potes({ pedidos, hoje }: { pedidos: Pedido[]; hoje: string }) {
           <span className="num">{usados[e.id]}</span>
         </Linha>
       ))}
+      {extra > 0 && <p className="mt-2 text-sm text-creme-3">Inclui {extra} {extra === 1 ? "pote" : "potes"} a mais</p>}
       {semPote > 0 && <p className="mt-2 text-sm text-creme-3">{semPote === 1 ? "1 pedido sem pote" : `${semPote} pedidos sem pote`}</p>}
     </Painel>
   );
@@ -223,10 +231,11 @@ function AlertaPotes() {
 const porcoes = (n: number, curto: string) => (curto === "Individual" ? `${n} ${n === 1 ? "individual" : "individuais"}` : `${n} ${curto.toLowerCase()}`);
 
 function Caixa({ pedidos, compras }: { pedidos: Pedido[]; compras: { valor: number }[] }) {
-  const recebido = resumo(pedidos).recebido;
+  const { entrou: recebido, aReceber, encomendas } = caixaVendas(pedidos);
   const gasto = compras.reduce((s, c) => s + c.valor, 0);
   const saldo = recebido - gasto;
   return (
+    <>
     <Link href="/admin/caixa" className="block rounded-[var(--radius-card)] border border-linha p-4 active:bg-brasa">
       <Rotulo>Saldo do caixa · desde o começo</Rotulo>
       <Dinheiro valor={saldo} sinal className="mt-1 font-display text-[28px] leading-tight" />
@@ -235,6 +244,16 @@ function Caixa({ pedidos, compras }: { pedidos: Pedido[]; compras: { valor: numb
       </p>
       {saldo < 0 && <p className="mt-1 text-sm text-creme-3">Faltam {brl(-saldo)} pra pagar o que já saiu do bolso.</p>}
     </Link>
+    {aReceber > 0 && (
+      <Link href="/admin/pedidos" className="block rounded-[var(--radius-card)] border border-linha p-4 active:bg-brasa">
+        <Rotulo>A receber de encomendas</Rotulo>
+        <Dinheiro valor={aReceber} className="mt-1 font-display text-[28px] leading-tight text-milho" />
+        <p className="text-creme-2">
+          {encomendas} {encomendas === 1 ? "encomenda" : "encomendas"} com pagamento pendente · fora do saldo do caixa
+        </p>
+      </Link>
+    )}
+    </>
   );
 }
 

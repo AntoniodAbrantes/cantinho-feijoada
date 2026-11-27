@@ -42,3 +42,14 @@ export const cargaInicial = {
   // Contagem do dono depois dos pedidos de 13 a 15/11 (saco não foi contado).
   esperado: { "pote-250": 20, "pote-500": 63, "pote-750": 37, "pote-1000": 19, "marmita-3": 10 } as Record<string, number>,
 };
+
+// "Pote a mais?" no pedido: cada opção sai de um pote do estoque, com o custo cadastrado nele.
+export const POTES_EXTRA: { v: string; t: string; embalagemId: string }[] = [
+  { v: "500", t: "500 ml", embalagemId: "pote-500" },
+  { v: "750", t: "750 ml", embalagemId: "pote-750" },
+  { v: "1000", t: "1000 ml", embalagemId: "pote-1000" },
+  { v: "arroz-250", t: "Arroz 250", embalagemId: "pote-250" },
+  { v: "arroz-500", t: "Arroz 500", embalagemId: "pote-500" },
+  { v: "arroz-750", t: "Arroz 750", embalagemId: "pote-750" },
+  { v: "couve-farofa", t: "Couve/farofa", embalagemId: "pote-250" },
+];

@@ -1,7 +1,7 @@
 // Dinheiro em centavos, percentuais em pontos-base (1% = 100), pesos em gramas.
 
 export type Canal = "whatsapp" | "ifood" | "site";
-export type Categoria = "feijoada" | "adicional" | "bebida";
+export type Categoria = "feijoada" | "adicional" | "petisco" | "bebida";
 export type FormaPagamento = "pix" | "dinheiro" | "debito" | "credito" | "ifood_online";
 // "novo": pedido do site esperando aceite (fora do faturamento e do estoque). Aceitar = virar "feito".
 export type StatusPedido = "novo" | "feito" | "saiu" | "entregue" | "cancelado";
@@ -30,6 +30,16 @@ export interface Produto {
   estoque?: number; // só bebida
   potes?: PartePote[]; // receita de embalagens: o que sai do estoque de potes por unidade vendida
   estimativas: string[]; // campos marcados "a confirmar"
+  descricao?: string; // aparece no site
+  ficha?: FichaTecnica; // petisco: o custo da porção sai daqui
+}
+
+// Ficha técnica de uma receita: custo da porção = total × porPorcao ÷ rendimento + embalagem.
+export interface FichaTecnica {
+  rendimento: number; // unidades por receita
+  porPorcao: number; // unidades por porção vendida
+  embalagem: number; // centavos por porção
+  itens: { nome: string; detalhe: string; custo: number }[]; // custo por receita, em centavos
 }
 
 // Uma parte do produto e o pote em que ela vai. embalagemId "" = sem pote (ainda não definido).
@@ -159,6 +169,21 @@ export interface PedidoBase {
   pagamento: FormaPagamento;
   taxas: TaxasCongeladas;
   semPote?: boolean; // "Usou pote?" = Não: nenhum pote sai do estoque nem entra no custo
+  poteExtra?: PoteExtra | null; // pote a mais, além da receita: entra no custo, não é cobrado
+}
+
+// tipo = opção escolhida (ex.: "Arroz 500"); custo unitário congelado na hora do pedido.
+export interface PoteExtra {
+  tipo: string;
+  embalagemId: string;
+  qtd: number;
+  custo: number;
+}
+
+// Dinheiro que entrou de um pedido (sinal e quitação), com a data.
+export interface Recebimento {
+  valor: number;
+  em: number; // epoch ms
 }
 
 export interface Pedido extends PedidoBase {
@@ -189,6 +214,7 @@ export interface Pedido extends PedidoBase {
   lembreteVistoEm?: number;
   fidelidade?: Resgate; // pedido que resgatou o presente do Selo do Cantinho (não ganha selo)
   cupom?: string; // código do cupom usado no site (o desconto em si fica em `desconto`)
+  pagamentos?: { sinal?: Recebimento; quitacao?: Recebimento }; // controle de sinal e quitação (encomendas)
 }
 
 // cupons/{CODIGO}. Usos saem dos pedidos com esse cupom (cancelado devolve). Regras opcionais.
@@ -280,6 +306,16 @@ export interface Compra {
   categoria: CategoriaCompra;
   valor: number;
   obs: string;
+  itens?: ItemCompra[]; // itens da nota, quando lançada com detalhe
+}
+
+export interface ItemCompra {
+  nome: string;
+  qtd: number; // kg ou unidades
+  unidade: "kg" | "un";
+  preco: number; // centavos por kg/un
+  valor: number; // centavos, como na nota
+  para: string; // produto que usa (ex.: "Feijoada", "Bolinho")
 }
 
 export interface Cenario {

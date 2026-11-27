@@ -45,7 +45,7 @@ A conferência da planilha é teste: individual custa R$ 16,77 e dá R$ 23,13 de
    npm run seed                                 # só cria o que falta; pode rodar de novo
    npm run usuario -- seu@email.com suaSenhaForte
    ```
-   O seed de produção **não** cria pedidos de exemplo. Em banco que já existia, ele cria `config/loja` e preenche `ativoSite` dos produtos (a feijoada simples fica fora do site), sem mexer no resto. O script de usuário marca a conta com a claim `dono`, que as regras exigem.
+   O seed de produção **não** cria pedidos de exemplo. Ele também cria o bolinho de feijoada e lança a compra de 26/11/2026 (confere se os itens somam R$ 458,59 e não lança se já existir compra com a mesma data e total). Em banco que já existia, ele cria `config/loja` e preenche `ativoSite` dos produtos (a feijoada simples fica fora do site), sem mexer no resto. O script de usuário marca a conta com a claim `dono`, que as regras exigem.
 
 ## Proteção do pedido pelo site (uma vez, antes de abrir)
 
@@ -109,7 +109,9 @@ Não ative "Aplicar" (enforce) do App Check no Firestore: o sistema e a página 
 - O pedido **congela** preço, custo e taxas na hora da venda. Mudar preço ou premissa não mexe nos pedidos antigos.
 - **Estoque de bebida** baixa no mesmo lote do pedido (`writeBatch` + `increment`), que é atômico e funciona sem internet. Cancelar devolve; reabrir baixa de novo.
 - **Status do pedido**: `novo` (do site, esperando aceite) → `feito` (aceito) → `saiu` → `entregue`, ou `cancelado`. `novo` e `cancelado` ficam fora dos totais e não baixam bebida; aceitar baixa.
-- **Saldo do caixa** = recebido nas vendas (já sem taxas) − compras.
+- **Saldo do caixa** = dinheiro que entrou nas vendas (já sem taxas) − compras. Encomenda (pedido lançado pra outro dia) só entra no caixa pelo que foi registrado no pedido: "Recebeu 50%" (sinal) e "Quitar" (o resto), com valor editável e data. O que falta aparece no card "A receber de encomendas". Pedido do dia, e encomenda já entregue sem registro, contam inteiros como antes. Lucro e faturamento seguem a data do pedido.
+- **Pote a mais**: quantidade e tamanho no pedido. Sai do estoque de potes (mesmo com "Usou pote? Não") e entra no custo pelo custo unitário do pote em Estoque, congelado no pedido. Não é cobrado.
+- **Petisco com ficha técnica** (bolinho): custo da porção = total da receita × unidades por porção ÷ rendimento + embalagem, editável em Mais > Produtos. Sem preço do iFood, não aparece no canal iFood.
 
 ## Estrutura
 

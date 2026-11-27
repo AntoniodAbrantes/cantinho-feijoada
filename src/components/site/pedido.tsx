@@ -185,12 +185,12 @@ export function Cardapio() {
   return (
     <div className="flex flex-col gap-10">
       <ul className="flex flex-col gap-3">
-        {de("feijoada").map((i) => (
+        {[...de("feijoada"), ...de("petisco")].map((i) => (
           <li key={i.id} className={cx("flex flex-col gap-4 rounded-[var(--radius-card)] bg-brasa p-5", i.esgotado && "opacity-60")}>
             <div className="flex flex-col gap-1.5">
               <h3 className="font-display text-[32px] uppercase leading-[0.95]">{i.nome}</h3>
               <p className="text-lg text-creme-2">
-                {ACOMPANHAMENTOS[i.id] ? `Feijoada com ${ACOMPANHAMENTOS[i.id]}.` : ehSimples(i) ? "Só a feijoada, sem arroz e sem farofa." : "Feijoada."}
+                {i.descricao ?? (ACOMPANHAMENTOS[i.id] ? `Feijoada com ${ACOMPANHAMENTOS[i.id]}.` : ehSimples(i) ? "Só a feijoada, sem arroz e sem farofa." : "Feijoada.")}
               </p>
             </div>
             <div className="flex items-center justify-between gap-3">

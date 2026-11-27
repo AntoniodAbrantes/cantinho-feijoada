@@ -61,6 +61,7 @@ function dadosEstruturados(dados: DadosSite | null) {
             hasMenuItem: dados.itens.map((i) => ({
               "@type": "MenuItem",
               name: i.nome,
+              ...(i.descricao && { description: i.descricao }),
               offers: { "@type": "Offer", price: (i.preco / 100).toFixed(2), priceCurrency: "BRL" },
             })),
           },

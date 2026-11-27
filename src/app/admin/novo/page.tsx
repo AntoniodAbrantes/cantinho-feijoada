@@ -15,6 +15,7 @@ import { BlocoSelos } from "@/components/selos";
 import { useCartao } from "@/components/selos-admin";
 import { itemPremio, normalizarTelefone, telefoneValido } from "@/lib/fidelidade";
 import { mascaraTelefone } from "@/lib/site";
+import { POTES_EXTRA } from "@/data/estoque";
 
 const PAGAMENTOS: { v: FormaPagamento; t: string }[] = [
   { v: "pix", t: "Pix" },
@@ -67,7 +68,7 @@ function Carregar() {
 }
 
 function NovoPedido({ original: o }: { original?: Pedido }) {
-  const { produtos, premissas, producoes, pedidos, salvarPedido, removerPedido, editarPedido, avisar } = useStore();
+  const { produtos, premissas, producoes, pedidos, embalagens, salvarPedido, removerPedido, editarPedido, avisar } = useStore();
   const router = useRouter();
   const { caixa } = useAlarme();
   const [canal, setCanal] = useState<Canal>(o?.canal ?? "whatsapp");
@@ -89,6 +90,7 @@ function NovoPedido({ original: o }: { original?: Pedido }) {
   const [encomenda, setEncomenda] = useState("");
   const [hora, setHora] = useState(""); // horário aproximado da encomenda (opcional)
   const [usouPote, setUsouPote] = useState(!o?.semPote);
+  const [extra, setExtra] = useState({ qtd: o?.poteExtra?.qtd ?? 0, tipo: o?.poteExtra?.tipo ?? POTES_EXTRA[0].v });
 
   const amanha = somaDias(diaLocal(), 1);
   const hoje = o?.dia ?? (encomenda || diaLocal());
@@ -101,7 +103,8 @@ function NovoPedido({ original: o }: { original?: Pedido }) {
   useEffect(() => setEscolha({ usar: true, escolhidoId: premioId }), [premioId]);
   const brinde = !o && selos && escolha.usar ? itemPremio(selos, escolha.escolhidoId, produtos, canal, prod?.custoKg ?? 0, premissas) : null;
   const noPedido = (p: Produto) => !!o?.itens.some((i) => i.produtoId === p.id);
-  const vende = (p: Produto) => (canal === "ifood" ? p.ativoIfood : canal === "site" ? p.ativoSite : p.ativoWhatsapp);
+  // iFood sem preço cadastrado (ex.: bolinho) ainda não aparece no canal.
+  const vende = (p: Produto) => (canal === "ifood" ? p.ativoIfood && p.precoIfood > 0 : canal === "site" ? p.ativoSite : p.ativoWhatsapp);
   const ativos = produtos.filter((p) => vende(p) || noPedido(p)).sort((a, b) => a.ordem - b.ordem);
 
   // Na edição, item que já estava no pedido guarda o custo da época; só o novo pega o custo de agora.
@@ -119,7 +122,11 @@ function NovoPedido({ original: o }: { original?: Pedido }) {
   );
   const todos = [...itens, ...(o ? o.itens.filter((i) => i.brinde) : brinde ? [brinde.item] : [])];
   const taxas = o && pagamento === o.pagamento ? o.taxas : taxasDoMomento(canal, pagamento, premissas);
-  const pedido = { canal, itens: todos, desconto, taxaEntrega, custoEntrega, pagamento, taxas, semPote: !usouPote };
+  // Pote a mais: custo do cadastro do pote (Estoque); na edição, o mesmo tipo guarda o custo da época.
+  const opcaoExtra = POTES_EXTRA.find((x) => x.v === extra.tipo)!;
+  const custoExtra = o?.poteExtra?.tipo === extra.tipo ? o.poteExtra.custo : (embalagens.find((e) => e.id === opcaoExtra.embalagemId)?.custo ?? 0);
+  const poteExtra = extra.qtd ? { tipo: extra.tipo, embalagemId: opcaoExtra.embalagemId, qtd: extra.qtd, custo: custoExtra } : null;
+  const pedido = { canal, itens: todos, desconto, taxaEntrega, custoEntrega, pagamento, taxas, semPote: !usouPote, poteExtra };
   const t = calcPedido(pedido);
   const nItens = todos.reduce((s, i) => s + i.qtd, 0);
 
@@ -144,6 +151,7 @@ function NovoPedido({ original: o }: { original?: Pedido }) {
     setEncomenda("");
     setHora("");
     setUsouPote(true);
+    setExtra({ qtd: 0, tipo: POTES_EXTRA[0].v });
     setTelefone("");
   };
   // Achou o número: puxa o nome do último pedido dele.
@@ -157,7 +165,7 @@ function NovoPedido({ original: o }: { original?: Pedido }) {
 
   const salvar = () => {
     if (o) {
-      const campos = (x: Edicao): Edicao => ({ itens: x.itens, desconto: x.desconto, taxaEntrega: x.taxaEntrega, custoEntrega: x.custoEntrega, pagamento: x.pagamento, taxas: x.taxas, cliente: x.cliente, bairro: x.bairro, obs: x.obs, semPote: !!x.semPote, telefone: x.telefone ?? "" });
+      const campos = (x: Edicao): Edicao => ({ itens: x.itens, desconto: x.desconto, taxaEntrega: x.taxaEntrega, custoEntrega: x.custoEntrega, pagamento: x.pagamento, taxas: x.taxas, cliente: x.cliente, bairro: x.bairro, obs: x.obs, semPote: !!x.semPote, telefone: x.telefone ?? "", poteExtra: x.poteExtra ?? null });
       const novo = campos({ ...pedido, cliente: cliente.trim(), bairro: bairro.trim(), obs: obs.trim(), telefone: telefoneValido(tel) ? tel : "" });
       editarPedido(o, novo);
       avisar(`Pedido alterado · ${brl(t.cobrado)}`, () => editarPedido({ ...o, ...novo }, campos(o)));
@@ -290,6 +298,17 @@ function NovoPedido({ original: o }: { original?: Pedido }) {
           </div>
         </section>
 
+        {grupo("petisco").length > 0 && (
+          <section className="flex flex-col gap-3">
+            <Rotulo>Petiscos</Rotulo>
+            <div className="grid grid-cols-3 gap-3">
+              {grupo("petisco").map((p) => (
+                <Bloco key={p.id} p={p} canal={canal} qtd={qtd[p.id] ?? 0} preco={precos[p.id]} onMais={() => somar(p, 1)} onMenos={() => somar(p, -1)} />
+              ))}
+            </div>
+          </section>
+        )}
+
         <section className="flex flex-col gap-3">
           <Rotulo>Bebidas</Rotulo>
           <div className="grid grid-cols-2 gap-3">
@@ -303,6 +322,20 @@ function NovoPedido({ original: o }: { original?: Pedido }) {
           <Rotulo>Usou pote?</Rotulo>
           <Chips rotulo="Usou pote?" valor={usouPote ? "sim" : "nao"} onChange={(v) => setUsouPote(v === "sim")} opcoes={[{ v: "sim", t: "Sim" }, { v: "nao", t: "Não" }]} />
           {!usouPote && <p className="text-sm text-creme-3">Nenhum pote sai do estoque nem entra no custo deste pedido.</p>}
+        </div>
+
+        <div className="flex flex-col gap-2">
+          <Rotulo>Pote a mais?</Rotulo>
+          <Chips rotulo="Quantos potes a mais" valor={String(extra.qtd)} onChange={(v) => setExtra({ ...extra, qtd: Number(v) })} opcoes={[0, 1, 2, 3, 4].map((n) => ({ v: String(n), t: String(n) }))} />
+          {extra.qtd > 0 && (
+            <>
+              <Chips rotulo="Tamanho do pote a mais" valor={extra.tipo} onChange={(tipo) => setExtra({ ...extra, tipo })} opcoes={POTES_EXTRA} />
+              <p className="text-sm text-creme-3">
+                Não cobra do cliente: {brl(extra.qtd * custoExtra)} a mais no custo.{" "}
+                {!custoExtra && <Link href="/admin/mais/estoque" className="underline underline-offset-4">Custo do pote em Estoque</Link>}
+              </p>
+            </>
+          )}
         </div>
 
         <section className="rounded-[var(--radius-card)] bg-brasa">

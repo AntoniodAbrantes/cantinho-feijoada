@@ -1,9 +1,10 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
+import { deleteField } from "firebase/firestore";
 import { calcPedido } from "@/lib/calc";
 import { baixarCsv } from "@/lib/csv";
-import { brl, bpFmt, dataBr, horaLocal, nomeDia, pctFmt, reais } from "@/lib/format";
+import { brl, bpFmt, dataBr, diaLocal, horaLocal, nomeDia, pctFmt, reais } from "@/lib/format";
 import { useStore } from "@/lib/store";
 import { conta, type Canal, type Pedido, type StatusPedido } from "@/lib/types";
 import { Botao, CANAIS, CANAL, Chips, Dinheiro, Esqueleto, EtiquetaCanal, Linha, Painel, Rotulo, Vazio, cx } from "@/components/ui";
@@ -12,10 +13,17 @@ import { BotaoZap, Entrega, zapCliente } from "@/components/entrega";
 import { useAlarme } from "@/components/alarme";
 import { FiltroPeriodo, NOME_PERIODO, usePeriodo } from "@/components/periodo";
 import { SelosDoPedido } from "@/components/selos-admin";
+import { Valor } from "@/components/campos";
+import { NOME_STATUS_PAGAMENTO, pagamentoDe, type StatusPagamento } from "@/lib/pagamento";
 
 const STATUS: Record<StatusPedido, string> = { novo: "Novo", feito: "Feito", saiu: "Saiu", entregue: "Entregue", cancelado: "Cancelado" };
 const PAGAMENTO: Record<string, string> = { pix: "Pix", dinheiro: "Dinheiro", debito: "Débito", credito: "Crédito", ifood_online: "Online iFood" };
 const resumoItens = (p: Pedido) => p.itens.map((i) => `${i.qtd}× ${i.nome}`).join(", ");
+const SELO_PAGAMENTO: Record<StatusPagamento, { t: string; cor: string }> = {
+  nao: { t: "Não pago", cor: "border-prejuizo text-prejuizo" },
+  sinal: { t: "50%", cor: "border-milho text-milho" },
+  pago: { t: "Pago", cor: "border-lucro text-lucro" },
+};
 
 export default function Pedidos() {
   const { pedidos, carregando } = useStore();
@@ -41,7 +49,8 @@ export default function Pedidos() {
           data: dataBr(p.dia), hora: horaLocal(p.criadoEm), canal: CANAL[p.canal].nome, status: STATUS[p.status], cliente: p.cliente, bairro: p.bairro, itens: resumoItens(p),
           bruto: reais(t.bruto), desconto: reais(t.desconto), motivo_desconto: p.desconto.motivo, liquido: reais(t.liquido), taxa_entrega: reais(p.taxaEntrega),
           taxas_ifood: reais(t.taxasIfood), taxa_pagamento: reais(t.taxaPagamento), custo: reais(t.custo), lucro: reais(t.lucro), margem: pctFmt(t.margem, 1),
-          pagamento: PAGAMENTO[p.pagamento], usou_pote: p.semPote ? "Não" : "Sim", whatsapp: p.telefone ?? "",
+          pagamento: PAGAMENTO[p.pagamento], status_pagamento: NOME_STATUS_PAGAMENTO[pagamentoDe(p).status], recebido: reais(pagamentoDe(p).pago),
+          usou_pote: p.semPote ? "Não" : "Sim", pote_a_mais: p.poteExtra?.qtd ? `${p.poteExtra.qtd}× ${p.poteExtra.tipo}` : "", whatsapp: p.telefone ?? "",
           cupom: p.cupom ?? "", resgate_fidelidade: p.fidelidade ? "Sim" : "", premio_original: p.fidelidade?.premioNome ?? "", premio_escolhido: p.fidelidade?.escolhidoNome ?? "",
           valor_troca: p.fidelidade ? reais(p.fidelidade.troca) : "", custo_premio: reais(p.itens.filter((i) => i.brinde).reduce((s, i) => s + i.qtd * i.custo, 0)), obs: p.obs,
         };
@@ -122,6 +131,7 @@ export default function Pedidos() {
 function Cartao({ p, onAbrir }: { p: Pedido; onAbrir: () => void }) {
   const t = calcPedido(p);
   const cancelado = p.status === "cancelado";
+  const pg = pagamentoDe(p);
   return (
     <button onClick={onAbrir} className={cx("flex w-full items-stretch gap-3 rounded-[var(--radius-card)] bg-brasa p-3 text-left transition-transform duration-150 active:scale-[0.98]", cancelado && "opacity-55")}>
       <span className={cx("w-1 shrink-0 rounded-full", CANAL[p.canal].fundo)} aria-hidden />
@@ -131,6 +141,8 @@ function Cartao({ p, onAbrir }: { p: Pedido; onAbrir: () => void }) {
           <EtiquetaCanal canal={p.canal} />
           {p.fidelidade && <span className="text-xs font-bold uppercase tracking-wider text-milho">· presente</span>}
           {p.semPote && <span className="text-xs font-bold uppercase tracking-wider text-creme-3">· sem pote</span>}
+          {!!p.poteExtra?.qtd && <span className="text-xs font-bold uppercase tracking-wider text-creme-3">· +{p.poteExtra.qtd} {p.poteExtra.qtd === 1 ? "pote" : "potes"}</span>}
+          {pg.controlado && !cancelado && <span className={cx("rounded-full border px-2 text-xs font-bold uppercase tracking-wider", SELO_PAGAMENTO[pg.status].cor)}>{SELO_PAGAMENTO[pg.status].t}</span>}
           {p.status !== "feito" && <span className={cx("text-xs font-bold uppercase tracking-wider", cancelado ? "text-prejuizo" : p.status === "novo" ? "text-milho" : "text-creme-3")}>· {STATUS[p.status]}</span>}
         </span>
         <span className="truncate">{p.cliente ? `${p.cliente} · ` : ""}{resumoItens(p)}</span>
@@ -183,6 +195,7 @@ function Detalhe({ p, onFechar }: { p?: Pedido; onFechar: () => void }) {
           {p.obs && <p className="rounded-[var(--radius-ctl)] bg-tisna p-3 text-creme-2">{p.obs}</p>}
           <SelosDoPedido p={p} />
           <Previsao p={p} />
+          {p.status !== "cancelado" && <Recebimentos key={`${p.id}-${!!p.pagamentos?.sinal}`} p={p} />}
           <Painel className="bg-carvao">
             <Linha rotulo="Bruto dos itens"><Dinheiro valor={t.bruto} /></Linha>
             {t.desconto > 0 && (
@@ -198,7 +211,7 @@ function Detalhe({ p, onFechar }: { p?: Pedido; onFechar: () => void }) {
               </Linha>
             )}
             {t.taxaPagamento > 0 && <Linha rotulo="Taxa da maquininha" nota={bpFmt(p.taxas.pagamentoBp)}><Dinheiro valor={-t.taxaPagamento} /></Linha>}
-            <Linha rotulo="Custo" nota="itens + entrega"><Dinheiro valor={-t.custo} /></Linha>
+            <Linha rotulo="Custo" nota={t.potesExtra ? `itens + entrega + ${t.potesExtra} ${t.potesExtra === 1 ? "pote" : "potes"} a mais (${p.poteExtra!.tipo})` : "itens + entrega"}><Dinheiro valor={-t.custo} /></Linha>
             <Linha rotulo="Lucro" nota={`margem ${pctFmt(t.margem, 1)}`}><Dinheiro valor={t.lucro} sinal className="font-display text-xl" /></Linha>
           </Painel>
         </div>
@@ -276,6 +289,63 @@ function Previsao({ p }: { p: Pedido }) {
           </Botao>
         ))}
       </div>
+    </div>
+  );
+}
+
+// Sinal e quitação. Só o que foi registrado aqui entra no saldo do caixa (pedido do dia sem registro conta como pago).
+function Recebimentos({ p }: { p: Pedido }) {
+  const { lote, avisar } = useStore();
+  const pg = pagamentoDe(p);
+  const sinal = p.pagamentos?.sinal;
+  const quitacao = p.pagamentos?.quitacao;
+  const sugerido = sinal ? pg.cobrado - sinal.valor : Math.round(pg.cobrado / 2);
+  const [valor, setValor] = useState(sugerido);
+  if (!pg.controlado) return null;
+
+  const gravar = (campo: "sinal" | "quitacao", v: number | null, texto: string) => {
+    lote([{ caminho: `pedidos/${p.id}`, dados: { pagamentos: { [campo]: v === null ? deleteField() : { valor: v, em: Date.now() } } } }]);
+    const antes = p.pagamentos?.[campo];
+    avisar(texto, () => lote([{ caminho: `pedidos/${p.id}`, dados: { pagamentos: { [campo]: antes ?? deleteField() } } }]));
+  };
+  const registro = (rotulo: string, r: { valor: number; em: number }, campo: "sinal" | "quitacao") => (
+    <Linha rotulo={rotulo} nota={`${dataBr(diaLocal(r.em))} às ${horaLocal(r.em)}`}>
+      <span className="flex items-center gap-3">
+        <Dinheiro valor={r.valor} />
+        <button onClick={() => gravar(campo, null, `${rotulo} desfeito.`)} className="text-sm text-creme-3 underline underline-offset-4">Desfazer</button>
+      </span>
+    </Linha>
+  );
+
+  return (
+    <div className="flex flex-col gap-3 rounded-[var(--radius-ctl)] bg-tisna p-3">
+      <p className="flex items-center justify-between gap-3">
+        <span className="font-semibold">Pagamento</span>
+        <span className={cx("rounded-full border px-2 text-sm font-bold uppercase tracking-wider", SELO_PAGAMENTO[pg.status].cor)}>{NOME_STATUS_PAGAMENTO[pg.status]}</span>
+      </p>
+      {sinal && registro("Sinal", sinal, "sinal")}
+      {quitacao && registro("Quitação", quitacao, "quitacao")}
+      <p className="text-creme-2">
+        Recebido {brl(pg.pago)} de {brl(pg.cobrado)}{pg.falta > 0 && ` · falta ${brl(pg.falta)}`}
+      </p>
+      {pg.status !== "pago" && (
+        <>
+          <Valor rotulo={sinal ? "Valor da quitação" : "Valor recebido"} valor={valor} onChange={setValor} />
+          <div className="grid grid-cols-2 gap-2">
+            {!sinal ? (
+              <Botao onClick={() => gravar("sinal", valor, `Sinal de ${brl(valor)} registrado.`)} disabled={!valor} className="min-h-12 px-2 text-base">
+                Recebeu 50%
+              </Botao>
+            ) : (
+              <span />
+            )}
+            <Botao variante="principal" onClick={() => gravar("quitacao", sinal ? valor : pg.cobrado, "Pedido quitado.")} className="min-h-12 px-2 text-base">
+              Quitar
+            </Botao>
+          </div>
+          {!sinal && <p className="text-sm text-creme-3">Quitar sem sinal registra o total ({brl(pg.cobrado)}).</p>}
+        </>
+      )}
     </div>
   );
 }
