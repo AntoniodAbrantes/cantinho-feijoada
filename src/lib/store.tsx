@@ -20,7 +20,7 @@ export type Extra = Partial<Pick<Pedido, "taxaEntrega" | "motivoRecusa" | "previ
 
 // O que dá pra mudar num pedido já lançado (data, canal, status e dados do site ficam).
 export type Edicao = Pick<Pedido, "itens" | "desconto" | "taxaEntrega" | "custoEntrega" | "pagamento" | "taxas" | "cliente" | "bairro" | "obs" | "semPote" | "telefone" | "poteExtra"> &
-  Partial<Pick<Pedido, "dia" | "fimDeSemana" | "producaoId" | "agendadoPara" | "lembreteEm" | "lembreteVistoEm">>; // data só muda fora do site
+  Partial<Pick<Pedido, "dia" | "fimDeSemana" | "producaoId" | "agendadoPara" | "lembreteEm" | "lembreteVistoEm">>; // data nova
 
 type Aviso = { id: number; texto: string; desfazer?: () => void; erro?: boolean };
 type Alerta = { id: number; texto: string };
@@ -241,6 +241,7 @@ export function StoreProvider({ usuario, children }: { usuario: User; children: 
           taxaEntrega: m.taxaEntrega,
           total: calcPedido({ ...antes, ...m }).cobrado,
           pagamento: m.pagamento,
+          ...(m.agendadoPara !== undefined && { agendadoPara: m.agendadoPara }), // cliente vê o horário novo
         });
       commit(b);
       conferirPotes({ ...antes, ...m }, antes.id);

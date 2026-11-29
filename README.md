@@ -96,7 +96,7 @@ Não ative "Aplicar" (enforce) do App Check no Firestore: o sistema e a página 
 
 ## Editar pedido
 
-- Em Pedidos, abra o pedido e toque em **Editar pedido** (ou "Editar itens" na tela ao vivo). Abre a tela de lançar com tudo preenchido; canal e dados de entrega do site não mudam. A data muda em "Data do pedido" (menos pedido do site): o pedido passa pro fim de semana da data nova, encomenda leva o horário junto e o lembrete da véspera volta a valer.
+- Em Pedidos, abra o pedido e toque em **Editar pedido** (ou "Editar itens" na tela ao vivo). Abre a tela de lançar com tudo preenchido; canal e dados de entrega do site não mudam. A data muda em "Data do pedido" (pedido do site agendado: o cliente vê o horário novo): o pedido passa pro fim de semana da data nova, encomenda leva o horário junto e o lembrete da véspera volta a valer.
 - Item que já estava no pedido mantém preço e custo da época; item novo entra com o preço e o custo de agora.
 - Bebidas: o estoque ajusta só a diferença, e só se o pedido já conta (aceito, saiu, entregue). Pedido do site: o cliente vê os itens e o total novos na página dele. Dá pra desfazer pelo aviso.
 

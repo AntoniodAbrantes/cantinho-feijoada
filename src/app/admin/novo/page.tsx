@@ -228,7 +228,7 @@ function NovoPedido({ original: o }: { original?: Pedido }) {
             {o.cliente && `· ${o.cliente}`}
           </p>
         ) : null}
-        {o && o.canal !== "site" && (
+        {o && (
           <Campo rotulo="Data do pedido">
             {(id) => <input id={id} type="date" value={diaEditado} onChange={(e) => e.target.value && setDiaEditado(e.target.value)} className={estiloCampo} />}
           </Campo>
