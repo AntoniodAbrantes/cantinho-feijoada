@@ -19,7 +19,8 @@ export const novoId = (colecao: string) => doc(collection(fb().db, colecao)).id;
 export type Extra = Partial<Pick<Pedido, "taxaEntrega" | "motivoRecusa" | "previsaoEm">>;
 
 // O que dá pra mudar num pedido já lançado (data, canal, status e dados do site ficam).
-export type Edicao = Pick<Pedido, "itens" | "desconto" | "taxaEntrega" | "custoEntrega" | "pagamento" | "taxas" | "cliente" | "bairro" | "obs" | "semPote" | "telefone" | "poteExtra">;
+export type Edicao = Pick<Pedido, "itens" | "desconto" | "taxaEntrega" | "custoEntrega" | "pagamento" | "taxas" | "cliente" | "bairro" | "obs" | "semPote" | "telefone" | "poteExtra"> &
+  Partial<Pick<Pedido, "dia" | "fimDeSemana" | "producaoId" | "agendadoPara" | "lembreteEm" | "lembreteVistoEm">>; // data só muda fora do site
 
 type Aviso = { id: number; texto: string; desfazer?: () => void; erro?: boolean };
 type Alerta = { id: number; texto: string };

@@ -210,8 +210,8 @@ export interface Pedido extends PedidoBase {
   avaliacao?: Avaliacao;
   motivoRecusa?: string;
   // Encomenda: lembrete da véspera (disparado e visto ficam salvos pra não repetir)
-  lembreteEm?: number;
-  lembreteVistoEm?: number;
+  lembreteEm?: number | null; // null = zerado (data da encomenda mudou)
+  lembreteVistoEm?: number | null;
   fidelidade?: Resgate; // pedido que resgatou o presente do Selo do Cantinho (não ganha selo)
   cupom?: string; // código do cupom usado no site (o desconto em si fica em `desconto`)
   pagamentos?: { sinal?: Recebimento; quitacao?: Recebimento }; // controle de sinal e quitação (encomendas)

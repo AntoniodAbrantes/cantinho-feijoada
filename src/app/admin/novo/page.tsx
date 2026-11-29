@@ -93,7 +93,8 @@ function NovoPedido({ original: o }: { original?: Pedido }) {
   const [extra, setExtra] = useState({ qtd: o?.poteExtra?.qtd ?? 0, tipo: o?.poteExtra?.tipo ?? POTES_EXTRA[0].v });
 
   const amanha = somaDias(diaLocal(), 1);
-  const hoje = o?.dia ?? (encomenda || diaLocal());
+  const [diaEditado, setDiaEditado] = useState(o?.dia ?? ""); // edição: data do pedido (fora do site)
+  const hoje = o ? diaEditado : encomenda || diaLocal();
   const dataInvalida = encomenda !== "" && encomenda < amanha;
   const prod = producaoDoDia(producoes, hoje, premissas);
   // Selo do Cantinho pelo WhatsApp: mesmo cartão e mesma regra do site (iFood não participa).
@@ -166,9 +167,17 @@ function NovoPedido({ original: o }: { original?: Pedido }) {
   const salvar = () => {
     if (o) {
       const campos = (x: Edicao): Edicao => ({ itens: x.itens, desconto: x.desconto, taxaEntrega: x.taxaEntrega, custoEntrega: x.custoEntrega, pagamento: x.pagamento, taxas: x.taxas, cliente: x.cliente, bairro: x.bairro, obs: x.obs, semPote: !!x.semPote, telefone: x.telefone ?? "", poteExtra: x.poteExtra ?? null });
-      const novo = campos({ ...pedido, cliente: cliente.trim(), bairro: bairro.trim(), obs: obs.trim(), telefone: telefoneValido(tel) ? tel : "" });
+      // Data nova: muda o fim de semana e a produção (custo de item novo), leva o horário da encomenda junto e zera o lembrete.
+      const datas = (x: Pedido) => ({
+        dia: x.dia, fimDeSemana: x.fimDeSemana, producaoId: x.producaoId, lembreteEm: x.lembreteEm ?? null, lembreteVistoEm: x.lembreteVistoEm ?? null,
+        ...(x.agendadoPara && { agendadoPara: x.agendadoPara }),
+      });
+      const desloca = Date.parse(hoje) - Date.parse(o.dia); // dias inteiros: Fortaleza não tem horário de verão
+      const novaData = hoje !== o.dia && datas({ ...o, dia: hoje, fimDeSemana: fimDeSemana(hoje), producaoId: prod?.producao.id ?? "", lembreteEm: null, lembreteVistoEm: null, ...(o.agendadoPara && { agendadoPara: o.agendadoPara + desloca }) });
+      const novo = { ...campos({ ...pedido, cliente: cliente.trim(), bairro: bairro.trim(), obs: obs.trim(), telefone: telefoneValido(tel) ? tel : "" }), ...novaData };
+      const antes = { ...campos(o), ...(novaData && datas(o)) };
       editarPedido(o, novo);
-      avisar(`Pedido alterado · ${brl(t.cobrado)}`, () => editarPedido({ ...o, ...novo }, campos(o)));
+      avisar(novaData ? `Pedido passou pra ${dataBr(hoje)} · ${brl(t.cobrado)}` : `Pedido alterado · ${brl(t.cobrado)}`, () => editarPedido({ ...o, ...novo }, antes));
       router.push("/admin/pedidos");
       return;
     }
@@ -218,7 +227,13 @@ function NovoPedido({ original: o }: { original?: Pedido }) {
             <span className={cx("font-display text-2xl uppercase", CANAL[canal].cor)}>{CANAL[canal].nome}</span>
             {o.cliente && `· ${o.cliente}`}
           </p>
-        ) : (
+        ) : null}
+        {o && o.canal !== "site" && (
+          <Campo rotulo="Data do pedido">
+            {(id) => <input id={id} type="date" value={diaEditado} onChange={(e) => e.target.value && setDiaEditado(e.target.value)} className={estiloCampo} />}
+          </Campo>
+        )}
+        {o ? null : (
         <div role="radiogroup" aria-label="Canal" className="grid grid-cols-2 gap-3">
           {(["whatsapp", "ifood"] as const).map((c) => (
             <button
