@@ -26,6 +26,10 @@ export const PREMISSAS: { grupo: string; itens: { chave: keyof Premissas; rotulo
     ],
   },
   {
+    grupo: "99Food",
+    itens: [{ chave: "food99TaxaBp", rotulo: "Taxas (comissão e pagamento)", tipo: "pct" }],
+  },
+  {
     grupo: "Vendas e entrega",
     itens: [
       { chave: "diasVendaMes", rotulo: "Dias de venda por mês", tipo: "inteiro" },

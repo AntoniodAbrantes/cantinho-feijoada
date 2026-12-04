@@ -1,8 +1,10 @@
 // Dinheiro em centavos, percentuais em pontos-base (1% = 100), pesos em gramas.
 
-export type Canal = "whatsapp" | "ifood" | "site";
+export type Canal = "whatsapp" | "ifood" | "food99" | "site";
+// Apps de entrega: cobram comissão e usam o preço do iFood.
+export const ehApp = (c: Canal) => c === "ifood" || c === "food99";
 export type Categoria = "feijoada" | "adicional" | "petisco" | "bebida";
-export type FormaPagamento = "pix" | "dinheiro" | "debito" | "credito" | "ifood_online";
+export type FormaPagamento = "pix" | "dinheiro" | "debito" | "credito" | "ifood_online" | "food99_online";
 // "novo": pedido do site esperando aceite (fora do faturamento e do estoque). Aceitar = virar "feito".
 export type StatusPedido = "novo" | "feito" | "saiu" | "entregue" | "cancelado";
 
@@ -104,6 +106,7 @@ export interface Premissas {
   ifoodBaseComissao: Premissa<"liquido" | "bruto">;
   ifoodMensalidade: Premissa;
   ifoodLimiteMensalidade: Premissa;
+  food99TaxaBp: Premissa; // tudo que o 99Food desconta, numa taxa só
   diasVendaMes: Premissa;
   parteIfoodBp: Premissa;
   taxaEntrega: Premissa;

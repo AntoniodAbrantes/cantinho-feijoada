@@ -6,7 +6,7 @@ import { calcPedido } from "@/lib/calc";
 import { baixarCsv } from "@/lib/csv";
 import { brl, bpFmt, dataBr, diaLocal, horaLocal, nomeDia, pctFmt, reais } from "@/lib/format";
 import { useStore } from "@/lib/store";
-import { conta, type Canal, type Pedido, type StatusPedido } from "@/lib/types";
+import { conta, ehApp, type Canal, type Pedido, type StatusPedido } from "@/lib/types";
 import { Botao, CANAIS, CANAL, Chips, Dinheiro, Esqueleto, EtiquetaCanal, Linha, Painel, Rotulo, Vazio, cx } from "@/components/ui";
 import { Confirmar, Folha } from "@/components/folha";
 import { BotaoZap, Entrega, zapCliente } from "@/components/entrega";
@@ -17,7 +17,7 @@ import { Valor } from "@/components/campos";
 import { NOME_STATUS_PAGAMENTO, pagamentoDe, type StatusPagamento } from "@/lib/pagamento";
 
 const STATUS: Record<StatusPedido, string> = { novo: "Novo", feito: "Feito", saiu: "Saiu", entregue: "Entregue", cancelado: "Cancelado" };
-const PAGAMENTO: Record<string, string> = { pix: "Pix", dinheiro: "Dinheiro", debito: "Débito", credito: "Crédito", ifood_online: "Online iFood" };
+const PAGAMENTO: Record<string, string> = { pix: "Pix", dinheiro: "Dinheiro", debito: "Débito", credito: "Crédito", ifood_online: "Online iFood", food99_online: "Online 99Food" };
 const resumoItens = (p: Pedido) => p.itens.map((i) => `${i.qtd}× ${i.nome}`).join(", ");
 const SELO_PAGAMENTO: Record<StatusPagamento, { t: string; cor: string }> = {
   nao: { t: "Não pago", cor: "border-prejuizo text-prejuizo" },
@@ -48,7 +48,7 @@ export default function Pedidos() {
         return {
           data: dataBr(p.dia), hora: horaLocal(p.criadoEm), canal: CANAL[p.canal].nome, status: STATUS[p.status], cliente: p.cliente, bairro: p.bairro, itens: resumoItens(p),
           bruto: reais(t.bruto), desconto: reais(t.desconto), motivo_desconto: p.desconto.motivo, liquido: reais(t.liquido), taxa_entrega: reais(p.taxaEntrega),
-          taxas_ifood: reais(t.taxasIfood), taxa_pagamento: reais(t.taxaPagamento), custo: reais(t.custo), lucro: reais(t.lucro), margem: pctFmt(t.margem, 1),
+          taxas_app: reais(t.taxasIfood), taxa_pagamento: reais(t.taxaPagamento), custo: reais(t.custo), lucro: reais(t.lucro), margem: pctFmt(t.margem, 1),
           pagamento: PAGAMENTO[p.pagamento], status_pagamento: NOME_STATUS_PAGAMENTO[pagamentoDe(p).status], recebido: reais(pagamentoDe(p).pago),
           usou_pote: p.semPote ? "Não" : "Sim", pote_a_mais: p.poteExtra?.qtd ? `${p.poteExtra.qtd}× ${p.poteExtra.tipo}` : "", whatsapp: p.telefone ?? "",
           cupom: p.cupom ?? "", resgate_fidelidade: p.fidelidade ? "Sim" : "", premio_original: p.fidelidade?.premioNome ?? "", premio_escolhido: p.fidelidade?.escolhidoNome ?? "",
@@ -205,8 +205,8 @@ function Detalhe({ p, onFechar }: { p?: Pedido; onFechar: () => void }) {
               </>
             )}
             <Linha rotulo="Taxa de entrega"><Dinheiro valor={p.taxaEntrega} /></Linha>
-            {p.canal === "ifood" && (
-              <Linha rotulo="Taxas do iFood" nota={`comissão ${bpFmt(p.taxas.comissaoBp)} sobre o ${p.taxas.base}${p.pagamento === "ifood_online" ? ` + online ${bpFmt(p.taxas.onlineBp)}` : ""}`}>
+            {ehApp(p.canal) && (
+              <Linha rotulo={`Taxas do ${CANAL[p.canal].nome}`} nota={`comissão ${bpFmt(p.taxas.comissaoBp)} sobre o ${p.taxas.base}${p.pagamento === "ifood_online" ? ` + online ${bpFmt(p.taxas.onlineBp)}` : ""}`}>
                 <Dinheiro valor={-t.taxasIfood} />
               </Linha>
             )}

@@ -31,7 +31,7 @@ service cloud.firestore {
     match /pedidos/{id} {
       allow delete: if dono();
       allow create, update: if dono()
-        && request.resource.data.canal in ['whatsapp', 'ifood', 'site']
+        && request.resource.data.canal in ['whatsapp', 'ifood', 'food99', 'site']
         && request.resource.data.status in ['novo', 'feito', 'saiu', 'entregue', 'cancelado']
         && request.resource.data.itens is list;
     }

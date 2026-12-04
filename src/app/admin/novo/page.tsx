@@ -6,7 +6,7 @@ import { calcPedido, custoPorcao, itemDoProduto } from "@/lib/calc";
 import { brl, dataBr, diaLocal, fimDeSemana, nomeDia, reais, somaDias } from "@/lib/format";
 import { producaoDoDia, taxasDoMomento } from "@/lib/pedido";
 import { useStore, type Edicao } from "@/lib/store";
-import { ehSimples, type Canal, type Categoria, type Desconto, type FormaPagamento, type Pedido, type Produto } from "@/lib/types";
+import { ehApp, ehSimples, type Canal, type Categoria, type Desconto, type FormaPagamento, type Pedido, type Produto } from "@/lib/types";
 import { Botao, CANAL, Chips, Dinheiro, Esqueleto, Rotulo, Selo, cx } from "@/components/ui";
 import { Campo, Texto, Valor, estiloCampo } from "@/components/campos";
 import { IconFechar, IconMenos, IconSeta } from "@/components/icons";
@@ -23,9 +23,11 @@ const PAGAMENTOS: { v: FormaPagamento; t: string }[] = [
   { v: "debito", t: "Débito" },
   { v: "credito", t: "Crédito" },
   { v: "ifood_online", t: "Online iFood" },
+  { v: "food99_online", t: "Online 99Food" },
 ];
 const MOTIVOS = ["Cupom", "Promoção do iFood", "Cliente fiel", "Cortesia"];
-const pagamentoPadrao = (c: Canal): FormaPagamento => (c === "ifood" ? "ifood_online" : "pix");
+const pagamentoPadrao = (c: Canal): FormaPagamento => (c === "ifood" ? "ifood_online" : c === "food99" ? "food99_online" : "pix");
+const ONLINE: Partial<Record<FormaPagamento, Canal>> = { ifood_online: "ifood", food99_online: "food99" };
 const semDesconto: Desconto = { tipo: "valor", informado: 0, motivo: "" };
 
 export default function Pagina() {
@@ -97,15 +99,15 @@ function NovoPedido({ original: o }: { original?: Pedido }) {
   const hoje = o ? diaEditado : encomenda || diaLocal();
   const dataInvalida = encomenda !== "" && encomenda < amanha;
   const prod = producaoDoDia(producoes, hoje, premissas);
-  // Selo do Cantinho pelo WhatsApp: mesmo cartão e mesma regra do site (iFood não participa).
-  const selos = useCartao(canal !== "ifood" ? telefone : undefined);
+  // Selo do Cantinho pelo WhatsApp: mesmo cartão e mesma regra do site (apps não participam).
+  const selos = useCartao(!ehApp(canal) ? telefone : undefined);
   const [escolha, setEscolha] = useState({ usar: true, escolhidoId: "" });
   const premioId = selos?.liberados ? selos.premio?.id ?? "" : "";
   useEffect(() => setEscolha({ usar: true, escolhidoId: premioId }), [premioId]);
   const brinde = !o && selos && escolha.usar ? itemPremio(selos, escolha.escolhidoId, produtos, canal, prod?.custoKg ?? 0, premissas) : null;
   const noPedido = (p: Produto) => !!o?.itens.some((i) => i.produtoId === p.id);
-  // iFood sem preço cadastrado (ex.: bolinho) ainda não aparece no canal.
-  const vende = (p: Produto) => (canal === "ifood" ? p.ativoIfood && p.precoIfood > 0 : canal === "site" ? p.ativoSite : p.ativoWhatsapp);
+  // Apps usam o preço do iFood; sem preço cadastrado (ex.: bolinho) ainda não aparece no canal.
+  const vende = (p: Produto) => (ehApp(canal) ? p.ativoIfood && p.precoIfood > 0 : canal === "site" ? p.ativoSite : p.ativoWhatsapp);
   const ativos = produtos.filter((p) => vende(p) || noPedido(p)).sort((a, b) => a.ordem - b.ordem);
 
   // Na edição, item que já estava no pedido guarda o custo da época; só o novo pega o custo de agora.
@@ -234,15 +236,15 @@ function NovoPedido({ original: o }: { original?: Pedido }) {
           </Campo>
         )}
         {o ? null : (
-        <div role="radiogroup" aria-label="Canal" className="grid grid-cols-2 gap-3">
-          {(["whatsapp", "ifood"] as const).map((c) => (
+        <div role="radiogroup" aria-label="Canal" className="grid grid-cols-3 gap-3">
+          {(["whatsapp", "ifood", "food99"] as const).map((c) => (
             <button
               key={c}
               role="radio"
               aria-checked={canal === c}
               onClick={() => trocarCanal(c)}
               className={cx(
-                "flex min-h-16 items-center justify-center gap-2 rounded-[var(--radius-ctl)] border-2 font-display text-2xl uppercase transition-colors duration-150",
+                "flex min-h-16 items-center justify-center gap-2 rounded-[var(--radius-ctl)] border-2 font-display text-xl uppercase transition-colors duration-150",
                 canal === c ? `${CANAL[c].fundo} ${CANAL[c].borda} text-carvao` : "border-linha text-creme-3 active:bg-tisna",
               )}
             >
@@ -277,7 +279,7 @@ function NovoPedido({ original: o }: { original?: Pedido }) {
           </div>
         )}
 
-        {canal !== "ifood" && (
+        {!ehApp(canal) && (
           <div className="flex flex-col gap-3">
             <Campo rotulo="WhatsApp do cliente (pros selos)">
               {(id) => <input id={id} type="tel" inputMode="tel" value={mascaraTelefone(telefone)} onChange={(e) => mudarTelefone(e.target.value)} placeholder="(83) 9…" className={estiloCampo} />}
@@ -368,7 +370,7 @@ function NovoPedido({ original: o }: { original?: Pedido }) {
             <div className="flex animate-subir flex-col gap-5 border-t border-linha px-4 pb-5 pt-4">
               <div className="flex flex-col gap-2">
                 <Rotulo>Pagamento</Rotulo>
-                <Chips rotulo="Forma de pagamento" opcoes={PAGAMENTOS.filter((x) => canal === "ifood" || x.v !== "ifood_online")} valor={pagamento} onChange={setPagamento} />
+                <Chips rotulo="Forma de pagamento" opcoes={PAGAMENTOS.filter((x) => (ONLINE[x.v] ?? canal) === canal)} valor={pagamento} onChange={setPagamento} />
               </div>
 
               <div className="flex flex-col gap-2">
@@ -461,7 +463,7 @@ function NovoPedido({ original: o }: { original?: Pedido }) {
 }
 
 function Bloco({ p, canal, qtd, preco, grande, onMais, onMenos }: { p: Produto; canal: Canal; qtd: number; preco?: number; grande?: boolean; onMais: () => void; onMenos: () => void }) {
-  const valor = preco ?? (canal === "ifood" ? p.precoIfood : p.precoWhatsapp);
+  const valor = preco ?? (ehApp(canal) ? p.precoIfood : p.precoWhatsapp);
   const estoque = p.categoria === "bebida" ? (p.estoque ?? 0) - qtd : null;
   const esgotou = estoque !== null && estoque <= 0;
   return (

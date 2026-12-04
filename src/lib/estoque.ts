@@ -99,5 +99,5 @@ export function potesUsados(pedidos: PedidoPotes[], produtos: Pick<Produto, "id"
   return m;
 }
 
-const CANAIS = { whatsapp: "WhatsApp", ifood: "iFood", site: "Site" } as const;
+const CANAIS = { whatsapp: "WhatsApp", ifood: "iFood", food99: "99Food", site: "Site" } as const;
 export const descPedido = (p: Pick<Pedido, "canal" | "numero" | "cliente">) => [CANAIS[p.canal], p.numero && `nº ${p.numero}`, p.cliente].filter(Boolean).join(" · ");

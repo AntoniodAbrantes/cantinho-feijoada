@@ -3,7 +3,7 @@ import { useMemo } from "react";
 import { brl } from "@/lib/format";
 import { cartao, nomePremio, normalizarTelefone, telefoneValido } from "@/lib/fidelidade";
 import { useStore } from "@/lib/store";
-import type { Pedido, Resgate } from "@/lib/types";
+import { ehApp, type Pedido, type Resgate } from "@/lib/types";
 import { CartaoSelos } from "./selos";
 
 // Cartão do cliente pelo WhatsApp, com os pedidos que já estão no sistema. null = sem número ou programa pausado.
@@ -22,7 +22,7 @@ export const textoResgate = (r: Resgate) =>
 
 // No pedido (ao vivo e detalhe): o resgate, ou os selos do cliente com destaque se tem presente esperando.
 export function SelosDoPedido({ p }: { p: Pedido }) {
-  const c = useCartao(p.canal === "ifood" ? undefined : p.telefone);
+  const c = useCartao(ehApp(p.canal) ? undefined : p.telefone);
   if (p.fidelidade)
     return (
       <p className="rounded-[var(--radius-ctl)] border-2 border-milho px-3 py-2 font-semibold text-milho">

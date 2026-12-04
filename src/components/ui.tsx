@@ -27,6 +27,7 @@ export function Botao({ variante = "secundario", className, ...p }: BtnProps) {
 export const CANAL = {
   whatsapp: { nome: "WhatsApp", sigla: "Zap", cor: "text-zap", fundo: "bg-zap", borda: "border-zap" },
   ifood: { nome: "iFood", sigla: "iFood", cor: "text-ifood", fundo: "bg-ifood", borda: "border-ifood" },
+  food99: { nome: "99Food", sigla: "99", cor: "text-food99", fundo: "bg-food99", borda: "border-food99" },
   site: { nome: "Site", sigla: "Site", cor: "text-site", fundo: "bg-site", borda: "border-site" },
 } as const;
 export const CANAIS = Object.keys(CANAL) as Canal[];

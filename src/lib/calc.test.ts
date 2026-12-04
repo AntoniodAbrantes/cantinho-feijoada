@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { baixaEstoque, calcPedido, custoFicha, projecao, custoInsumo, custoPorKg, custoProducao, custoPorcao, itemDoProduto, lucroCanal, mensalidadeIfood, precoMinimo, totalProducao } from "./calc";
 import { cenarios, compra26nov, diferencaNota, fichaBolinho, premissas as p, producoes, produtos } from "@/data/seed";
-import type { PedidoBase } from "./types";
+import { taxasDoMomento } from "./pedido";
+import type { Canal, PedidoBase } from "./types";
 
 const prod = (id: string) => produtos.find((x) => x.id === id)!;
 const custoKg = custoPorKg(totalProducao(producoes[0]), producoes[0].rendimentoG);
@@ -45,7 +46,7 @@ describe("custo e preço", () => {
 });
 
 describe("pedido", () => {
-  const ind = (canal: "whatsapp" | "ifood", qtd = 1) => itemDoProduto(prod("feijoada-individual"), canal, qtd, custoKg, p);
+  const ind = (canal: Canal, qtd = 1) => itemDoProduto(prod("feijoada-individual"), canal, qtd, custoKg, p);
   const ped = (o: Partial<PedidoBase>): PedidoBase => ({
     canal: "whatsapp", itens: [ind("whatsapp", 2)], desconto: { tipo: "valor", informado: 0, motivo: "" },
     taxaEntrega: 800, custoEntrega: 300, pagamento: "pix", taxas, ...o,
@@ -70,6 +71,12 @@ describe("pedido", () => {
     // líquido 4000; comissão 12% = 480; online 3,2% de 4800 = 154
     expect(t.taxasIfood).toBe(480 + 154);
     expect(t.lucro).toBe(4800 - 634 - (1677 + 300));
+  });
+
+  it("99Food usa o preço do iFood e a taxa do 99: 44,90 viram 30,85", () => {
+    const t = calcPedido(ped({ canal: "food99", itens: [ind("food99")], taxaEntrega: 0, pagamento: "food99_online", taxas: taxasDoMomento("food99", "food99_online", p) }));
+    expect(t.bruto).toBe(4490);
+    expect(t.recebido).toBe(3085);
   });
 
   it("iFood com comissão sobre o bruto", () => {

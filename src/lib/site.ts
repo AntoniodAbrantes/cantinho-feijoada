@@ -69,7 +69,7 @@ export function erroCarrinho(qtd: Carrinho, itens: ItemSite[], restaG: number): 
 export const subtotal = (qtd: Carrinho, itens: ItemSite[]) =>
   itens.reduce((s, i) => s + (qtd[i.id] ?? 0) * i.preco, 0);
 
-export type PagamentoSite = Exclude<FormaPagamento, "ifood_online">;
+export type PagamentoSite = Exclude<FormaPagamento, "ifood_online" | "food99_online">;
 export const PAGAMENTOS: { v: PagamentoSite; t: string }[] = [
   { v: "pix", t: "Pix" },
   { v: "dinheiro", t: "Dinheiro" },

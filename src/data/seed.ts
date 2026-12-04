@@ -14,6 +14,7 @@ export const premissas: Premissas = {
   ifoodBaseComissao: { valor: "liquido", origem: "Confirmar na loja", estimativa: true },
   ifoodMensalidade: prem(11000, "Só acima do limite de vendas no iFood", true),
   ifoodLimiteMensalidade: prem(180000, "Pesquisa de 09/11/2026", true),
+  food99TaxaBp: prem(3129, "1º pedido: R$ 44,90 viraram R$ 30,85 (04/12/2026); confirmar no extrato", true),
   diasVendaMes: prem(13, "Sexta, sábado e domingo"),
   parteIfoodBp: prem(5000, "O resto é WhatsApp", true),
   taxaEntrega: prem(0, "Grátis até 4 km"),

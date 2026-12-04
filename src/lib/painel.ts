@@ -24,6 +24,7 @@ export function resumo(pedidos: Pedido[]): Resumo {
 export const porCanal = (pedidos: Pedido[]): Record<Canal, Resumo> => ({
   whatsapp: resumo(pedidos.filter((p) => p.canal === "whatsapp")),
   ifood: resumo(pedidos.filter((p) => p.canal === "ifood")),
+  food99: resumo(pedidos.filter((p) => p.canal === "food99")),
   site: resumo(pedidos.filter((p) => p.canal === "site")),
 });
 

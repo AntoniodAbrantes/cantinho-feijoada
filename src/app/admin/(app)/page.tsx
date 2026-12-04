@@ -19,7 +19,7 @@ export default function PainelPage() {
   const lista = pedidos.filter((p) => per.dentro(p.dia));
   const r = resumo(lista);
   const canais = porCanal(lista);
-  const usaEstimativa = !carregando && (premissas.rendimentoG.estimativa || (canais.ifood.pedidos > 0 && premissas.ifoodComissaoBp.estimativa));
+  const usaEstimativa = !carregando && (premissas.rendimentoG.estimativa || (canais.ifood.pedidos > 0 && premissas.ifoodComissaoBp.estimativa) || (canais.food99.pedidos > 0 && premissas.food99TaxaBp.estimativa));
 
   return (
     <div className="grid gap-6 lg:grid-cols-2 lg:items-start lg:gap-8">
@@ -86,7 +86,7 @@ export default function PainelPage() {
             <Linha rotulo="Taxas de entrega">
               <Dinheiro valor={r.taxaEntrega} />
             </Linha>
-            <Linha rotulo="Taxas do iFood">
+            <Linha rotulo="Taxas dos apps">
               <Dinheiro valor={-r.taxasIfood} />
             </Linha>
             <Linha rotulo="Taxa da maquininha">
@@ -126,8 +126,8 @@ export default function PainelPage() {
 }
 
 function Canais({ canais }: { canais: ReturnType<typeof porCanal> }) {
-  // Site só aparece quando já vendeu: no celular, três colunas apertam.
-  const lista = CANAIS.filter((c) => c !== "site" || canais.site.pedidos > 0);
+  // 99Food e site só aparecem quando já venderam: no celular, muitas colunas apertam.
+  const lista = CANAIS.filter((c) => (c !== "site" && c !== "food99") || canais[c].pedidos > 0);
   const total = lista.reduce((s, c) => s + canais[c].cobrado, 0) || 1;
   return (
     <Painel className="flex flex-col gap-4">
@@ -136,13 +136,13 @@ function Canais({ canais }: { canais: ReturnType<typeof porCanal> }) {
           <div key={c} className={cx(CANAL[c].fundo, "transition-[width] duration-200")} style={{ width: `${(canais[c].cobrado / total) * 100}%` }} />
         ))}
       </div>
-      <div className={cx("grid divide-x divide-linha", lista.length === 3 ? "grid-cols-3" : "grid-cols-2")}>
+      <div className={cx("grid divide-x divide-linha", ["grid-cols-2", "grid-cols-3", "grid-cols-4"][lista.length - 2])}>
         {lista.map((c, i) => {
           const x = canais[c];
           return (
             <div key={c} className={cx("flex min-w-0 flex-col gap-1", i > 0 && "pl-4", i < lista.length - 1 && "pr-4")}>
               <EtiquetaCanal canal={c} />
-              <Dinheiro valor={x.cobrado} className={cx("font-display leading-tight", lista.length === 3 ? "text-[22px]" : "text-[28px]")} />
+              <Dinheiro valor={x.cobrado} className={cx("font-display leading-tight", ["text-[28px]", "text-[22px]", "text-[18px]"][lista.length - 2])} />
               <span className="text-creme-2">
                 {x.pedidos} {x.pedidos === 1 ? "pedido" : "pedidos"}
               </span>

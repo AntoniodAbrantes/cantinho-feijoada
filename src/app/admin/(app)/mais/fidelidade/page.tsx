@@ -5,7 +5,7 @@ import { brl, dataBr, diaLocal, horaLocal } from "@/lib/format";
 import { cartao, nomePremio, normalizarTelefone, telefoneValido, type Cartao } from "@/lib/fidelidade";
 import { mascaraTelefone } from "@/lib/site";
 import { useStore } from "@/lib/store";
-import { conta, type ConfigFidelidade } from "@/lib/types";
+import { conta, ehApp, type ConfigFidelidade } from "@/lib/types";
 import { Botao, Chips, Dinheiro, Esqueleto, Linha, Painel, Rotulo, Vazio, cx } from "@/components/ui";
 import { Campo, Interruptor, Texto, estiloCampo } from "@/components/campos";
 import { Folha } from "@/components/folha";
@@ -22,11 +22,11 @@ export default function Fidelidade() {
   const [aberto, setAberto] = useState<string | null>(null);
   const [busca, setBusca] = useState("");
 
-  // Um cliente por WhatsApp (iFood fica de fora), com o nome do pedido mais recente.
+  // Um cliente por WhatsApp (apps ficam de fora), com o nome do pedido mais recente.
   const clientes = useMemo(() => {
     const m = new Map<string, typeof pedidos>();
     for (const p of pedidos) {
-      if (!p.telefone || p.canal === "ifood") continue;
+      if (!p.telefone || ehApp(p.canal)) continue;
       const tel = normalizarTelefone(p.telefone);
       m.set(tel, [...(m.get(tel) ?? []), p]);
     }

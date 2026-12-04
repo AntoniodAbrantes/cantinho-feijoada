@@ -125,6 +125,7 @@ function Realizado({ mes }: { mes: string }) {
       <Painel>
         <Linha rotulo="WhatsApp"><span className="text-zap">{brl(c.whatsapp.cobrado)}</span></Linha>
         <Linha rotulo="iFood"><span className="text-ifood">{brl(c.ifood.cobrado)}</span></Linha>
+        {c.food99.pedidos > 0 && <Linha rotulo="99Food"><span className="text-food99">{brl(c.food99.cobrado)}</span></Linha>}
         {c.site.pedidos > 0 && <Linha rotulo="Site"><span className="text-site">{brl(c.site.cobrado)}</span></Linha>}
         <Linha rotulo="Lucro dos pedidos" nota="já sem custo, taxas e entrega">{brl(r.lucro)}</Linha>
         <Linha rotulo="Fixos do mês" nota={`DAS, divulgação, outros${mensal ? " e mensalidade do iFood" : ""}`}>{brl(-fixos)}</Linha>

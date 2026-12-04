@@ -1,4 +1,4 @@
-import type { Canal, FichaTecnica, FormaPagamento, ItemPedido, PedidoBase, Premissas, Producao, Produto } from "./types";
+import { ehApp, type Canal, type FichaTecnica, type FormaPagamento, type ItemPedido, type PedidoBase, type Premissas, type Producao, type Produto } from "./types";
 
 export const pct = (valor: number, bp: number) => Math.round((valor * bp) / 10000);
 
@@ -42,7 +42,7 @@ export function precoMinimo(custo: number, canal: Canal, p: Premissas) {
 export function taxaPagamentoBp(forma: FormaPagamento, p: Premissas) {
   if (forma === "debito") return p.maqDebitoBp.valor;
   if (forma === "credito") return p.maqCreditoBp.valor;
-  return 0; // pix, dinheiro; online do iFood já está nas taxas do iFood
+  return 0; // pix, dinheiro; online dos apps já está nas taxas do app
 }
 
 export function calcPedido(ped: PedidoBase) {
@@ -54,7 +54,7 @@ export function calcPedido(ped: PedidoBase) {
   const liquido = bruto - desconto;
   const cobrado = liquido + ped.taxaEntrega;
   let taxasIfood = 0;
-  if (ped.canal === "ifood") {
+  if (ehApp(ped.canal)) {
     taxasIfood = pct(ped.taxas.base === "bruto" ? bruto : liquido, ped.taxas.comissaoBp);
     if (ped.pagamento === "ifood_online") taxasIfood += pct(cobrado, ped.taxas.onlineBp);
   }
@@ -87,7 +87,7 @@ export function itemDoProduto(produto: Produto, canal: Canal, qtd: number, custo
     nome: produto.nome,
     categoria: produto.categoria,
     qtd,
-    preco: canal === "ifood" ? produto.precoIfood : produto.precoWhatsapp,
+    preco: ehApp(canal) ? produto.precoIfood : produto.precoWhatsapp,
     custo: c.total,
     maoDeObra: c.maoDeObra,
     embalagem: c.embalagem,

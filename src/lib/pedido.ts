@@ -9,7 +9,7 @@ export function producaoDoDia(producoes: Producao[], dia: string, prem: Premissa
 
 export function taxasDoMomento(canal: Canal, pagamento: FormaPagamento, p: Premissas) {
   return {
-    comissaoBp: canal === "ifood" ? p.ifoodComissaoBp.valor : 0,
+    comissaoBp: canal === "ifood" ? p.ifoodComissaoBp.valor : canal === "food99" ? p.food99TaxaBp.valor : 0,
     onlineBp: canal === "ifood" ? p.ifoodOnlineBp.valor : 0,
     base: p.ifoodBaseComissao.valor,
     pagamentoBp: pagamento === "debito" ? p.maqDebitoBp.valor : pagamento === "credito" ? p.maqCreditoBp.valor : 0,

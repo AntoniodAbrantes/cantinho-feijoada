@@ -9,6 +9,7 @@ import { sincronizarPotes } from "./potes";
 import { fb } from "./firebase";
 import { FIDELIDADE_PADRAO } from "./fidelidade";
 import { TEMPO_PADRAO } from "./tempo";
+import { premissas as premissasPadrao } from "@/data/seed";
 import { conta, type Cupom, type ClienteFidelidade, type ConfigFidelidade, type TempoEntrega, type Baixa, type ConfigEstoque, type Embalagem, type Loja, type Cenario, type Compra, type Pedido, type Premissas, type Producao, type Produto, type StatusPedido } from "./types";
 
 // set faz merge; delete apaga. Tudo num lote só: atômico e funciona offline.
@@ -161,7 +162,7 @@ export function StoreProvider({ usuario, children }: { usuario: User; children: 
       onSnapshot(
         doc(db, "config", "premissas"),
         (s) => {
-          setDados((d) => ({ ...d, premissas: (s.data() as Premissas) ?? null }));
+          setDados((d) => ({ ...d, premissas: s.exists() ? { ...premissasPadrao, ...(s.data() as Premissas) } : null }));
           pronto("premissas");
         },
         falhou,
