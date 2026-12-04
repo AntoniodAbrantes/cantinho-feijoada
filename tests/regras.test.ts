@@ -59,4 +59,12 @@ describe("regras", () => {
     await assertFails(setDoc(doc(dono(), "pedidos/p3"), { ...pedido, canal: "balcao" }));
     await assertFails(setDoc(doc(dono(), "pedidos/p4"), { ...pedido, status: "sumiu" }));
   });
+
+  it("nota só cria: a mesma nota não entra duas vezes", async () => {
+    await assertSucceeds(setDoc(doc(dono(), "notas/chave1"), { total: 100 }));
+    await assertFails(setDoc(doc(dono(), "notas/chave1"), { total: 100 }));
+    await assertFails(setDoc(doc(anonimo(), "notas/chave2"), { total: 100 }));
+    await assertSucceeds(deleteDoc(doc(dono(), "notas/chave1")));
+    await assertSucceeds(setDoc(doc(dono(), "notas/chave1"), { total: 100 }));
+  });
 });

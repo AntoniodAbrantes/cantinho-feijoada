@@ -10,7 +10,7 @@ import { fb } from "./firebase";
 import { FIDELIDADE_PADRAO } from "./fidelidade";
 import { TEMPO_PADRAO } from "./tempo";
 import { premissas as premissasPadrao } from "@/data/seed";
-import { conta, type Cupom, type ClienteFidelidade, type ConfigFidelidade, type TempoEntrega, type Baixa, type ConfigEstoque, type Embalagem, type Loja, type Cenario, type Compra, type Pedido, type Premissas, type Producao, type Produto, type StatusPedido } from "./types";
+import { conta, type Apelido, type Cupom, type ClienteFidelidade, type ConfigFidelidade, type TempoEntrega, type Baixa, type ConfigEstoque, type Embalagem, type Loja, type Cenario, type Compra, type Pedido, type Premissas, type Producao, type Produto, type StatusPedido } from "./types";
 
 // set faz merge; delete apaga. Tudo num lote só: atômico e funciona offline.
 export type Op = { caminho: string; dados?: object; apagar?: boolean };
@@ -32,6 +32,7 @@ interface Dados {
   producoes: Producao[];
   pedidos: Pedido[];
   compras: Compra[];
+  apelidos: Apelido[]; // nome da nota → nome e categoria que o dono escolheu
   cenarios: Cenario[];
   embalagens: Embalagem[];
   baixas: Baixa[];
@@ -58,8 +59,8 @@ interface Store extends Omit<Dados, "premissas"> {
 }
 
 const Ctx = createContext<Store | null>(null);
-const vazio: Dados = { produtos: [], premissas: null, producoes: [], pedidos: [], compras: [], cenarios: [], embalagens: [], baixas: [], estoque: null, fidelidade: [], cupons: [], cfgFidelidade: FIDELIDADE_PADRAO, tempo: TEMPO_PADRAO };
-const COLECOES = 13;
+const vazio: Dados = { produtos: [], premissas: null, producoes: [], pedidos: [], compras: [], apelidos: [], cenarios: [], embalagens: [], baixas: [], estoque: null, fidelidade: [], cupons: [], cfgFidelidade: FIDELIDADE_PADRAO, tempo: TEMPO_PADRAO };
+const COLECOES = 14;
 
 // Mexe no estoque das bebidas do pedido dentro do mesmo lote (atômico e funciona offline).
 function estoqueNoLote(b: WriteBatch, itens: Pedido["itens"], sinal: 1 | -1) {
@@ -138,6 +139,7 @@ export function StoreProvider({ usuario, children }: { usuario: User; children: 
         falhou,
       ),
       lista("compras", query(c("compras"), orderBy("data", "desc"))),
+      lista("apelidos", query(c("apelidos"))),
       lista("cenarios", query(c("cenarios"), orderBy("ordem"))),
       lista("fidelidade", query(c("fidelidade"))),
       lista("cupons", query(c("cupons"))),

@@ -127,6 +127,7 @@ export interface Insumo {
   usadoG: number | null;
   custo: number;
   obs: string;
+  compraId?: string; // puxado de uma compra lançada pela nota
 }
 
 export interface Producao {
@@ -294,8 +295,10 @@ export interface Loja {
   horarios: Partial<Record<DiaLoja, { inicio: string; fim: string }>>;
 }
 
+// "ingredientes" = da feijoada (nome antigo mantido pras compras já lançadas).
 export type CategoriaCompra =
   | "ingredientes"
+  | "ingredientes_bolinho"
   | "embalagens"
   | "bebidas"
   | "divulgacao"
@@ -310,6 +313,7 @@ export interface Compra {
   valor: number;
   obs: string;
   itens?: ItemCompra[]; // itens da nota, quando lançada com detalhe
+  notaId?: string; // nota de onde veio; uma nota vira uma compra por categoria
 }
 
 export interface ItemCompra {
@@ -319,6 +323,31 @@ export interface ItemCompra {
   preco: number; // centavos por kg/un
   valor: number; // centavos, como na nota
   para: string; // produto que usa (ex.: "Feijoada", "Bolinho")
+  // Lançada pela nota:
+  nomeNota?: string; // como veio na nota (ex.: "LING CALAB PERDIGAO")
+  desconto?: number; // centavos, do próprio item; valor já é o bruto da nota
+}
+
+// notas/{id}: id = chave de acesso, ou data+mercado+total quando não tem chave. Só cria, nunca sobrescreve.
+// A foto não é guardada: com chave, a nota oficial fica na SEFAZ (linkSefaz).
+export interface Nota {
+  id: string;
+  chave: string | null;
+  data: string;
+  mercado: string;
+  cnpj: string;
+  total: number; // centavos, o que foi pago
+  desconto: number; // centavos, desconto da nota inteira
+  pagamento: string;
+  origem: "sefaz" | "foto";
+  criadaEm: number;
+}
+
+// apelidos/{nome normalizado}: o que o dono escolheu da última vez para esse nome de nota.
+export interface Apelido {
+  id: string;
+  nome: string; // nome que aparece na compra e na produção (ex.: "Linguiça calabresa Perdigão")
+  categoria: CategoriaCompra;
 }
 
 export interface Cenario {

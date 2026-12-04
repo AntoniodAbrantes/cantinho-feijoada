@@ -2,7 +2,8 @@
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
 import { custoInsumo, custoPorKg, custoProducao } from "@/lib/calc";
-import { brl, dataBr, igual, kg } from "@/lib/format";
+import { brl, dataBr, igual, kg, somaDias } from "@/lib/format";
+import { comprasDaFeijoada, comprasDoPeriodo, insumosDaCompra } from "@/lib/nota";
 import { useStore } from "@/lib/store";
 import type { Insumo, Producao } from "@/lib/types";
 import { Botao, Dinheiro, Esqueleto, Estimativa, Linha, Painel, Rotulo, Vazio } from "@/components/ui";
@@ -28,6 +29,7 @@ function Editor({ inicial }: { inicial: Producao }) {
   const [p, setP] = useState(inicial);
   const [aberto, setAberto] = useState<number | null>(null); // índice; -1 = novo
   const [apagar, setApagar] = useState(false);
+  const [puxar, setPuxar] = useState(false);
   const total = custoProducao(p, premissas);
   const extras = premissas.temperos.valor + premissas.gasEnergia.valor;
   const mudou = !igual(p, inicial);
@@ -73,7 +75,7 @@ function Editor({ inicial }: { inicial: Producao }) {
                 <span className="flex-1">
                   <span className="block">{i.nome || "Sem nome"}</span>
                   <span className="block text-sm text-creme-3">
-                    {i.pesoPacoteG && i.usadoG ? `${kg(i.usadoG)} de pacote ${kg(i.pesoPacoteG)} a ${brl(i.precoPago)}` : i.obs || "valor inteiro"}
+                    {i.pesoPacoteG && i.usadoG ? `${kg(i.usadoG)} de pacote ${kg(i.pesoPacoteG)} a ${brl(i.precoPago)}` : [i.pesoPacoteG && kg(i.pesoPacoteG), i.obs].filter(Boolean).join(" · ") || "valor inteiro"}
                   </span>
                 </span>
                 <span className={i.custo ? "num font-semibold" : "num text-milho"}>{i.custo ? brl(i.custo) : "a preencher"}</span>
@@ -81,7 +83,10 @@ function Editor({ inicial }: { inicial: Producao }) {
             </li>
           ))}
         </ul>
-        <Botao onClick={() => setAberto(-1)}>Adicionar insumo</Botao>
+        <div className="grid grid-cols-2 gap-3">
+          <Botao onClick={() => setPuxar(true)}>Puxar compras</Botao>
+          <Botao onClick={() => setAberto(-1)}>Adicionar insumo</Botao>
+        </div>
       </section>
 
       <Painel>
@@ -105,6 +110,16 @@ function Editor({ inicial }: { inicial: Producao }) {
       )}
 
       {aberto !== null && <EditorInsumo inicial={aberto === -1 ? vazio : p.insumos[aberto]} onSalvar={gravarInsumo} onTirar={aberto === -1 ? undefined : () => { setP({ ...p, insumos: p.insumos.filter((_, n) => n !== aberto) }); setAberto(null); }} onFechar={() => setAberto(null)} />}
+      {puxar && (
+        <PuxarCompras
+          p={p}
+          onPuxar={(novos) => {
+            setP({ ...p, insumos: [...p.insumos, ...novos] });
+            setPuxar(false);
+          }}
+          onFechar={() => setPuxar(false)}
+        />
+      )}
       <Confirmar
         aberta={apagar}
         titulo="Apagar produção?"
@@ -148,3 +163,45 @@ function EditorInsumo({ inicial, onSalvar, onTirar, onFechar }: { inicial: Insum
     </Folha>
   );
 }
+
+// Compras lançadas pela nota → insumos. Já vêm marcadas as do período desta produção.
+function PuxarCompras({ p, onPuxar, onFechar }: { p: Producao; onPuxar: (i: Insumo[]) => void; onFechar: () => void }) {
+  const { compras, producoes } = useStore();
+  const jaTem = new Set(p.insumos.map((i) => i.compraId));
+  const perto = comprasDaFeijoada(compras).filter((c) => c.data >= somaDias(p.data, -30) && c.data <= somaDias(p.data, 3));
+  const [marcadas, setMarcadas] = useState(() => new Set(comprasDoPeriodo(compras, producoes, p).filter((c) => !jaTem.has(c.id)).map((c) => c.id)));
+  const escolhidas = perto.filter((c) => marcadas.has(c.id));
+  const valor = (c: (typeof perto)[number]) => insumosDaCompra(c).reduce((s, i) => s + i.custo, 0);
+  return (
+    <Folha aberta onFechar={onFechar} titulo="Puxar das compras">
+      <div className="flex max-h-[60dvh] flex-col gap-1 overflow-y-auto">
+        {perto.length === 0 ? (
+          <p className="text-creme-2">Nenhuma compra de ingredientes da feijoada lançada pela nota perto de {dataBr(p.data)}.</p>
+        ) : (
+          perto.map((c) =>
+            jaTem.has(c.id) ? (
+              <p key={c.id} className="flex min-h-12 items-center text-creme-3">
+                {dataBr(c.data)} · {brl(valor(c))} · já está na produção
+              </p>
+            ) : (
+              <Interruptor
+                key={c.id}
+                rotulo={`${dataBr(c.data)} · ${c.descricao} · ${brl(valor(c))}`}
+                ligado={marcadas.has(c.id)}
+                onChange={(v) => setMarcadas((m) => (v ? new Set(m).add(c.id) : new Set([...m].filter((x) => x !== c.id))))}
+              />
+            ),
+          )
+        )}
+      </div>
+      <p className="mt-3 text-sm text-creme-3">Cada item entra com o que foi pago. Se usou só parte de um pacote, ajuste o &quot;Usado&quot; no insumo.</p>
+      <div className="mt-4 grid grid-cols-2 gap-3">
+        <Botao onClick={onFechar}>Voltar</Botao>
+        <Botao variante="principal" disabled={!escolhidas.length} onClick={() => onPuxar(escolhidas.flatMap(insumosDaCompra))}>
+          Puxar {escolhidas.length > 1 ? escolhidas.length : ""}
+        </Botao>
+      </div>
+    </Folha>
+  );
+}
+

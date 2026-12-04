@@ -1,24 +1,18 @@
 "use client";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { increment } from "firebase/firestore";
 import { lucroCanal } from "@/lib/calc";
 import { baixarCsv } from "@/lib/csv";
 import { brl, dataBr, diaLocal, nomeDia, pctFmt, reais } from "@/lib/format";
+import { CATEGORIAS_COMPRA as CATEGORIAS, chaveValida, linkSefaz } from "@/lib/nota";
 import { caixaVendas } from "@/lib/pagamento";
 import { novoId, useStore } from "@/lib/store";
-import type { CategoriaCompra, Compra, Produto } from "@/lib/types";
+import type { Compra, Produto } from "@/lib/types";
 import { Botao, Chips, Dinheiro, Esqueleto, Estimativa, EtiquetaCanal, Painel, Rotulo, Vazio } from "@/components/ui";
 import { Campo, Interruptor, Texto, Valor } from "@/components/campos";
 import { Confirmar, Folha } from "@/components/folha";
 
-const CATEGORIAS: { v: CategoriaCompra; t: string }[] = [
-  { v: "ingredientes", t: "Ingredientes" },
-  { v: "embalagens", t: "Embalagens" },
-  { v: "bebidas", t: "Bebidas" },
-  { v: "divulgacao", t: "Divulgação" },
-  { v: "mimo", t: "Mimo ao cliente" },
-  { v: "outros", t: "Outros" },
-];
 const NOME_CAT = Object.fromEntries(CATEGORIAS.map((c) => [c.v, c.t]));
 
 export default function Caixa() {
@@ -52,6 +46,7 @@ export default function Caixa() {
 
 function Compras() {
   const { compras, lote, avisar } = useStore();
+  const router = useRouter();
   const [aberta, setAberta] = useState<Compra | null>(null);
   const total = compras.reduce((s, c) => s + c.valor, 0);
   const porCat = CATEGORIAS.map((c) => ({ ...c, valor: compras.filter((x) => x.categoria === c.v).reduce((s, x) => s + x.valor, 0) })).filter((c) => c.valor).sort((a, b) => b.valor - a.valor);
@@ -67,9 +62,10 @@ function Compras() {
   return (
     <>
       <div className="flex gap-3">
-        <Botao variante="principal" className="flex-1" onClick={() => setAberta({ id: "", data: diaLocal(), descricao: "", categoria: "ingredientes", valor: 0, obs: "" })}>
-          Lançar compra
+        <Botao variante="principal" className="flex-1" onClick={() => router.push("/admin/nota")}>
+          Lançar nota
         </Botao>
+        <Botao onClick={() => setAberta({ id: "", data: diaLocal(), descricao: "", categoria: "ingredientes", valor: 0, obs: "" })}>À mão</Botao>
         {compras.length > 0 && (
           <Botao variante="fantasma" onClick={() => baixarCsv("compras.csv", compras.map((c) => ({ data: dataBr(c.data), descricao: c.descricao, categoria: NOME_CAT[c.categoria], valor: reais(c.valor), obs: c.obs })))}>
             CSV
@@ -124,9 +120,11 @@ function Compras() {
 const campoData = "min-h-12 w-full rounded-[var(--radius-ctl)] border border-linha bg-carvao px-3 text-lg text-creme focus:border-milho focus:outline-none";
 
 function EditorCompra({ inicial, onSalvar, onFechar }: { inicial: Compra; onSalvar: (c: Compra) => void; onFechar: () => void }) {
-  const { lote, avisar } = useStore();
+  const { compras, lote, avisar } = useStore();
   const [c, setC] = useState(inicial);
   const [apagar, setApagar] = useState(false);
+  // Compra que veio de nota sai junto com a nota inteira: assim a nota pode ser lançada de novo.
+  const daNota = inicial.notaId ? compras.filter((x) => x.notaId === inicial.notaId) : [inicial];
   return (
     <>
       <Folha aberta={!apagar} onFechar={onFechar} titulo={inicial.id ? "Compra" : "Nova compra"}>
@@ -143,11 +141,16 @@ function EditorCompra({ inicial, onSalvar, onFechar }: { inicial: Compra; onSalv
             <ul className="flex flex-col gap-1 text-sm">
               {c.itens.map((i, n) => (
                 <li key={n} className="flex justify-between gap-3 text-creme-2">
-                  <span>{i.nome} · {i.qtd.toLocaleString("pt-BR")} {i.unidade} × {brl(i.preco)} · {i.para}</span>
-                  <span className="num">{brl(i.valor)}</span>
+                  <span>{i.nome} · {i.qtd.toLocaleString("pt-BR")} {i.unidade} × {brl(i.preco)}{i.para && ` · ${i.para}`}</span>
+                  <span className="num">{brl(i.valor - (i.desconto ?? 0))}</span>
                 </li>
               ))}
             </ul>
+          )}
+          {inicial.notaId && chaveValida(inicial.notaId) && (
+            <a href={linkSefaz(inicial.notaId)} target="_blank" rel="noreferrer" className="font-semibold text-milho underline underline-offset-4">
+              Ver nota na SEFAZ
+            </a>
           )}
         </div>
         <div className="mt-4 grid grid-cols-2 gap-3">
@@ -159,14 +162,18 @@ function EditorCompra({ inicial, onSalvar, onFechar }: { inicial: Compra; onSalv
       </Folha>
       <Confirmar
         aberta={apagar}
-        titulo="Apagar compra?"
-        texto={`${c.descricao} (${brl(inicial.valor)}) sai do caixa.`}
+        titulo={daNota.length > 1 ? "Apagar nota?" : "Apagar compra?"}
+        texto={
+          daNota.length > 1
+            ? `A nota inteira sai do caixa: ${daNota.map((x) => `${x.descricao} (${brl(x.valor)})`).join(", ")}. Depois dá pra lançar a nota de novo.`
+            : `${c.descricao} (${brl(inicial.valor)}) sai do caixa.`
+        }
         acao="Apagar"
         onNao={() => setApagar(false)}
         onSim={() => {
-          lote([{ caminho: `compras/${inicial.id}`, apagar: true }]);
+          lote([...daNota.map((x) => ({ caminho: `compras/${x.id}`, apagar: true })), ...(inicial.notaId ? [{ caminho: `notas/${inicial.notaId}`, apagar: true }] : [])]);
           onFechar();
-          avisar("Compra apagada.");
+          avisar(daNota.length > 1 ? "Nota apagada." : "Compra apagada.");
         }}
       />
     </>

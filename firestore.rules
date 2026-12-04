@@ -10,7 +10,7 @@ service cloud.firestore {
     // Regras somam permissões: pedidos fica fora do caso geral para a validação valer.
     match /{colecao}/{id} {
       allow read: if dono();
-      allow write: if dono() && colecao != 'pedidos';
+      allow write: if dono() && colecao != 'pedidos' && colecao != 'notas';
     }
 
     match /produtos/{id}/historicoPreco/{h} {
@@ -26,6 +26,11 @@ service cloud.firestore {
     // Tempo estimado de entrega: o site mostra ao vivo, sem login. Só o dono muda (regra geral acima).
     match /config/tempo {
       allow get: if true;
+    }
+
+    // Nota fiscal lançada: só cria. Lançar a mesma nota de novo falha (mesmo id); apagar libera relançar.
+    match /notas/{id} {
+      allow create, delete: if dono();
     }
 
     match /pedidos/{id} {
