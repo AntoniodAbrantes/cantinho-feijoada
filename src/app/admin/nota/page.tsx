@@ -3,11 +3,11 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { doc, getDocFromServer } from "firebase/firestore";
 import { fb } from "@/lib/firebase";
-import { brl, dataBr, kgNum } from "@/lib/format";
+import { brl, dataBr, kgNum, somaDias } from "@/lib/format";
 import { chaveDoVideo, prepararFoto, prepararPdf } from "@/lib/foto";
-import { CATEGORIAS_COMPRA, chaveDoTexto, conferirNota, dividir, idNota, itemConfere, linhasDaNota, montarLancamento, ratear, type Leitura, type LinhaNota } from "@/lib/nota";
-import { useStore } from "@/lib/store";
-import type { CategoriaCompra } from "@/lib/types";
+import { CATEGORIAS_COMPRA, chaveDoTexto, comprasDaFeijoada, conferirNota, dividir, idNota, insumosDaCompra, itemConfere, linhasDaNota, montarLancamento, ratear, type Leitura, type LinhaNota } from "@/lib/nota";
+import { novoId, useStore } from "@/lib/store";
+import type { CategoriaCompra, Compra, Producao } from "@/lib/types";
 import { Botao, Chips, Dinheiro, Esqueleto, Painel, Rotulo, cx } from "@/components/ui";
 import { Campo, Interruptor, Texto, Valor, estiloCampo } from "@/components/campos";
 import { Confirmar, Folha } from "@/components/folha";
@@ -241,6 +241,7 @@ function Revisao({ leitura, onDescartar }: { leitura: Leitura; onDescartar: () =
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState("");
   const [naoBate, setNaoBate] = useState(false);
+  const [feijoada, setFeijoada] = useState<Compra | null>(null);
 
   const { soma, diferenca } = conferirNota(linhas, cab.total, cab.desconto);
   const semCategoria = linhas.filter((l) => !l.ignorar && !l.categoria).length;
@@ -278,8 +279,12 @@ function Revisao({ leitura, onDescartar }: { leitura: Leitura; onDescartar: () =
     avisar(`${r.compras.length === 1 ? "1 compra lançada" : `${r.compras.length} compras lançadas`}: ${r.compras.map((c) => brl(c.valor)).join(" + ")}.`, () =>
       lote(caminhos.map((caminho) => ({ caminho, apagar: true }))),
     );
-    router.push("/admin/caixa");
+    const daFeijoada = comprasDaFeijoada(r.compras)[0];
+    if (daFeijoada) setFeijoada(daFeijoada);
+    else router.push("/admin/caixa");
   };
+
+  if (feijoada) return <UsarNaProducao compra={feijoada} />;
 
   const trocar = (i: number, nova: LinhaNota[]) => setLinhas([...linhas.slice(0, i), ...nova, ...linhas.slice(i + 1)]);
 
@@ -479,5 +484,63 @@ function EditorCabecalho({ inicial, onSalvar, onFechar }: { inicial: Cabecalho; 
         </div>
       </div>
     </Folha>
+  );
+}
+
+/* 3. Depois de salvar: os ingredientes da feijoada já entram numa produção, nova ou de perto da data. */
+function UsarNaProducao({ compra }: { compra: Compra }) {
+  const { producoes, premissas, lote, avisar } = useStore();
+  const router = useRouter();
+  const todos = useMemo(() => insumosDaCompra(compra), [compra]);
+  const [fora, setFora] = useState<Set<number>>(new Set());
+  const insumos = todos.filter((_, i) => !fora.has(i));
+  const valor = insumos.reduce((s, i) => s + i.custo, 0);
+  // Compra de vários mercados pra mesma feijoada: junta na produção desses dias.
+  const perto = producoes.filter((p) => p.data >= somaDias(compra.data, -3) && p.data <= somaDias(compra.data, 3));
+
+  const abrir = (id: string, aviso: string) => {
+    avisar(aviso);
+    router.push(`/admin/mais/producoes/${id}`);
+  };
+  const juntar = ({ id, ...p }: Producao) => {
+    lote([{ caminho: `producoes/${id}`, dados: { ...p, insumos: [...p.insumos.filter((i) => i.compraId !== compra.id), ...insumos] } }]);
+    abrir(id, `Compras juntadas à produção de ${dataBr(p.data)}.`);
+  };
+  const nova = () => {
+    const id = novoId("producoes");
+    const base = producoes[0] ?? { rendimentoG: premissas.rendimentoG.valor, rendimentoEstimativa: premissas.rendimentoG.estimativa };
+    lote([{ caminho: `producoes/${id}`, dados: { data: compra.data, rendimentoG: base.rendimentoG, rendimentoEstimativa: base.rendimentoEstimativa, insumos } }]);
+    abrir(id, "Produção criada com as compras da nota. Confere o rendimento.");
+  };
+
+  return (
+    <div className="flex flex-col gap-5">
+      <Titulo voltar="/admin/caixa">Usar numa produção?</Titulo>
+      <Painel className="flex flex-col gap-1">
+        <p className="font-semibold">Entram na produção: {brl(valor)}</p>
+        <p className="text-sm text-creme-3">Desmarque o que não é desta produção. Itens do bolinho já ficaram de fora.</p>
+        <div className="mt-2 flex flex-col">
+          {todos.map((i, n) => (
+            <Interruptor
+              key={n}
+              rotulo={`${i.nome} · ${brl(i.custo)}`}
+              ligado={!fora.has(n)}
+              onChange={(v) => setFora((f) => (v ? new Set([...f].filter((x) => x !== n)) : new Set(f).add(n)))}
+            />
+          ))}
+        </div>
+      </Painel>
+      {perto.map((p) => (
+        <Botao key={p.id} variante="principal" disabled={!insumos.length} onClick={() => juntar(p)}>
+          Juntar à produção de {dataBr(p.data)}
+        </Botao>
+      ))}
+      <Botao variante={perto.length ? undefined : "principal"} disabled={!insumos.length} onClick={nova}>
+        Nova produção de {dataBr(compra.data)}
+      </Botao>
+      <Botao variante="fantasma" onClick={() => router.push("/admin/caixa")}>
+        Agora não
+      </Botao>
+    </div>
   );
 }
