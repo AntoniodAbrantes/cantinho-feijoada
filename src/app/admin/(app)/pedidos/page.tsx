@@ -14,6 +14,7 @@ import { useAlarme } from "@/components/alarme";
 import { FiltroPeriodo, NOME_PERIODO, usePeriodo } from "@/components/periodo";
 import { SelosDoPedido } from "@/components/selos-admin";
 import { Valor } from "@/components/campos";
+import { BotaoImprimir } from "@/components/imprimir";
 import { NOME_STATUS_PAGAMENTO, pagamentoDe, type StatusPagamento } from "@/lib/pagamento";
 
 const STATUS: Record<StatusPedido, string> = { novo: "Novo", feito: "Feito", saiu: "Saiu", entregue: "Entregue", cancelado: "Cancelado" };
@@ -70,11 +71,16 @@ export default function Pedidos() {
           <Rotulo>Encomendas</Rotulo>
           <ul className="grid gap-2 lg:grid-cols-2">
             {encomendas.map((p) => (
-              <li key={p.id} className="flex flex-col gap-1">
+              <li key={p.id} className="flex min-w-0 flex-col gap-1">
                 <span className="text-sm font-semibold capitalize text-milho">
                   {nomeDia(p.dia)}, {dataBr(p.dia)}
                 </span>
-                <Cartao p={p} onAbrir={() => setAberto(p.id)} />
+                <div className="flex gap-2">
+                  <div className="min-w-0 flex-1">
+                    <Cartao p={p} onAbrir={() => setAberto(p.id)} />
+                  </div>
+                  <BotaoImprimir id={p.id} compacto />
+                </div>
               </li>
             ))}
           </ul>
@@ -113,8 +119,13 @@ export default function Pedidos() {
               </Rotulo>
               <ul className="grid gap-2 lg:grid-cols-2">
                 {lista.filter((p) => p.dia === dia).map((p) => (
-                  <li key={p.id}>
-                    <Cartao p={p} onAbrir={() => setAberto(p.id)} />
+                  <li key={p.id} className="min-w-0">
+                    <div className="flex gap-2">
+                      <div className="min-w-0 flex-1">
+                        <Cartao p={p} onAbrir={() => setAberto(p.id)} />
+                      </div>
+                      <BotaoImprimir id={p.id} compacto />
+                    </div>
                   </li>
                 ))}
               </ul>
@@ -215,6 +226,7 @@ function Detalhe({ p, onFechar }: { p?: Pedido; onFechar: () => void }) {
             <Linha rotulo="Lucro" nota={`margem ${pctFmt(t.margem, 1)}`}><Dinheiro valor={t.lucro} sinal className="font-display text-xl" /></Linha>
           </Painel>
         </div>
+        <BotaoImprimir id={p.id} />
         {p.status !== "cancelado" && (
           <Link href={`/admin/novo?editar=${p.id}`} className="mt-4 flex min-h-12 items-center justify-center rounded-[var(--radius-ctl)] border border-linha text-lg font-semibold uppercase tracking-wide text-creme-2 active:bg-tisna">
             Editar pedido
