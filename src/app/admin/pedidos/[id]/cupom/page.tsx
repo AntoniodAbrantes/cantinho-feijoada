@@ -13,11 +13,11 @@ import type { Via } from "@/components/imprimir";
 const CANAL = { whatsapp: "WhatsApp", ifood: "iFood", food99: "99Food", site: "Site" } as const;
 const PAGAMENTO: Record<string, string> = { pix: "Pix", dinheiro: "Dinheiro", debito: "Débito", credito: "Crédito", ifood_online: "Online iFood", food99_online: "Online 99Food" };
 
-// Bobina de 58 mm: 48 mm imprimíveis. Na impressão só o cupom aparece, em preto puro.
-// O Chrome não aceita "size: 58mm auto": cada via ganha a sua página com a altura medida (ver medirPaginas).
+// Bobina de 58 mm: o driver da POS-58 aceita página de até 48 mm de largura (mais larga cai no papel de 210 mm, encolhida e centralizada). Na impressão só o cupom aparece, em preto puro.
+// O Chrome não aceita "size: … auto": cada via ganha a sua página com a altura medida (ver medirPaginas).
 const CSS = `
-@page { size: 58mm 200mm; margin: 0; }
-.cupom { width: 48mm; padding: 2mm; box-sizing: content-box; background: #fff; color: #000; font: 12px/1.3 Arial, Helvetica, sans-serif; overflow-wrap: anywhere; }
+@page { size: 48mm 200mm; margin: 0; }
+.cupom { width: 44mm; padding: 2mm; box-sizing: content-box; background: #fff; color: #000; font: 12px/1.3 Arial, Helvetica, sans-serif; overflow-wrap: anywhere; }
 .cupom * { color: #000; background: none; box-shadow: none; }
 .cupom b, .cupom h1, .cupom h2 { font-weight: 700; }
 .cupom .logo { display: block; width: 36mm; height: auto; margin: 0 auto 1mm; image-rendering: pixelated; filter: grayscale(100%) contrast(200%); }
@@ -90,7 +90,7 @@ function medirPaginas() {
   const mm = (px: number) => Math.ceil((px * 25.4) / 96) + 1;
   const css = [...document.querySelectorAll<HTMLElement>(".cupom")].map((el, i) => {
     el.style.setProperty("page", `via${i}`);
-    return `@page via${i} { size: 58mm ${mm(el.offsetHeight)}mm; margin: 0; }`;
+    return `@page via${i} { size: 48mm ${mm(el.offsetHeight)}mm; margin: 0; }`;
   });
   const tag = document.getElementById("paginas") ?? document.body.appendChild(Object.assign(document.createElement("style"), { id: "paginas" }));
   tag.textContent = css.join("\n");
