@@ -15,6 +15,7 @@ afterAll(() => env.cleanup());
 const dono = () => env.authenticatedContext("antonio", { dono: true }).firestore();
 const outro = () => env.authenticatedContext("intruso", { email: "x@y.com" }).firestore();
 const anonimo = () => env.unauthenticatedContext().firestore();
+const cozinha = () => env.authenticatedContext("cozinha", { cozinha: true }).firestore();
 
 describe("regras", () => {
   it("dono lê e escreve", async () => {
@@ -53,6 +54,16 @@ describe("regras", () => {
     await assertFails(getDoc(doc(anonimo(), "pedidos/s1")));
     await assertFails(getDoc(doc(anonimo(), "limites/ip-x")));
     await assertFails(getDoc(doc(anonimo(), "config/contador")));
+  });
+
+  it("cozinha só lê pedidos", async () => {
+    await env.withSecurityRulesDisabled((c) => setDoc(doc(c.firestore(), "pedidos/k1"), { ...pedido, dia: "2026-12-12" }));
+    await assertSucceeds(getDocs(collection(cozinha(), "pedidos")));
+    await assertSucceeds(getDoc(doc(cozinha(), "pedidos/k1")));
+    await assertFails(setDoc(doc(cozinha(), "pedidos/k1"), { ...pedido, status: "saiu" }));
+    await assertFails(deleteDoc(doc(cozinha(), "pedidos/k1")));
+    await assertFails(getDoc(doc(cozinha(), "config/premissas")));
+    await assertFails(getDoc(doc(cozinha(), "produtos/x")));
   });
 
   it("pedido inválido é recusado", async () => {

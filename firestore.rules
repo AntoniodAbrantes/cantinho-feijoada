@@ -34,6 +34,8 @@ service cloud.firestore {
     }
 
     match /pedidos/{id} {
+      // Tela da cozinha (/cozinha): login com a marca "cozinha", criado pelo servidor; só lê pedidos.
+      allow read: if request.auth != null && request.auth.token.cozinha == true;
       allow delete: if dono();
       allow create, update: if dono()
         && request.resource.data.canal in ['whatsapp', 'ifood', 'food99', 'site']

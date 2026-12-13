@@ -31,6 +31,12 @@
   --animate-carimbo: carimbo 420ms cubic-bezier(0.3, 1.4, 0.5, 1) both;
   --animate-impacto: impacto 260ms ease-out both;
   --animate-confete: confete 1.6s ease-out both;
+  --animate-alerta: alerta 0.6s steps(1, end) 10; /* pedido novo na TV da cozinha: pisca 6 s */
+}
+
+@keyframes alerta {
+  0% { box-shadow: inset 0 0 0 12px var(--color-milho); } /* por dentro: a coluna corta o que passa da borda */
+  50% { box-shadow: none; }
 }
 
 /* Selo do Cantinho: o selo desce no cartão, o cartão sente o baque, o confete cai e some. */
