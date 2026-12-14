@@ -20,7 +20,7 @@ export default function CustoPreco() {
   const tamanhos = produtos.filter((p) => p.categoria === "feijoada" && (p.ativoWhatsapp || p.ativoIfood));
   return (
     <div className="flex flex-col gap-6">
-      <Titulo>Custo e preço</Titulo>
+      <Titulo acao={<Link href="/admin/mais/precificacao" className="font-semibold text-milho underline underline-offset-4">Planilha</Link>}>Custo e preço</Titulo>
       <section>
         <Rotulo>Custo do kg de feijoada</Rotulo>
         <Dinheiro valor={Math.round(prod.custoKg)} className="font-display text-[56px] leading-none text-milho" />

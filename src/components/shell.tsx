@@ -159,7 +159,7 @@ export function BarraInferior() {
 }
 
 // Painel e Pedidos aproveitam a tela do computador; o resto fica na coluna do celular.
-const LARGAS = ["/admin", "/admin/pedidos", "/admin/ao-vivo"];
+const LARGAS = ["/admin", "/admin/pedidos", "/admin/ao-vivo", "/admin/mais/precificacao"];
 export function Conteudo({ children }: { children: React.ReactNode }) {
   const larga = LARGAS.includes(usePathname());
   return <main className={cx("mx-auto px-4 pb-32 pt-[max(16px,env(safe-area-inset-top))]", larga ? "max-w-lg lg:max-w-5xl lg:px-8" : "max-w-lg")}>{children}</main>;

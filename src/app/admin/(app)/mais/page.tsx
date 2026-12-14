@@ -18,6 +18,7 @@ const SECOES = [
   { href: "/admin/mais/fidelidade", t: "Fidelidade", d: "Selo do Cantinho: clientes, selos, prêmios e ajustes" },
   { href: "/admin/mais/estoque", t: "Estoque de potes", d: "Potes e sacos, compras, ajustes e o que cada produto leva" },
   { href: "/admin/mais/custo", t: "Custo e preço", d: "Quanto custa cada porção e o lucro por canal" },
+  { href: "/admin/mais/precificacao", t: "Precificação", d: "Planilha de insumos, premissas e preços, com simulação" },
   { href: "/admin/mais/producoes", t: "Produções", d: "Nota do mercado e custo por kg" },
   { href: "/admin/mais/projecao", t: "Projeção do mês", d: "Cenários, limite do MEI e realizado" },
   { href: "/admin/mais/produtos", t: "Produtos e cardápio", d: "Preços por canal, ativos e histórico" },

@@ -10,6 +10,7 @@ import { Botao, Chips, Dinheiro, Esqueleto, Estimativa, Linha, Painel, Rotulo, V
 import { Campo, Interruptor, Texto, Valor } from "@/components/campos";
 import { Confirmar, Folha } from "@/components/folha";
 import { Titulo } from "@/components/voltar";
+import { AvisoPesar } from "@/components/aviso-pesar";
 
 export default function Pagina() {
   const { id } = useParams<{ id: string }>();
@@ -214,12 +215,3 @@ function PuxarCompras({ p, onPuxar, onFechar }: { p: Producao; onPuxar: (i: Insu
   );
 }
 
-
-// Rendimento chutado: o custo do kg e o "esgotou" do site dependem do peso de verdade.
-function AvisoPesar() {
-  return (
-    <p role="status" className="rounded-[var(--radius-ctl)] border-2 border-milho px-4 py-3 font-semibold text-milho">
-      Pese a panela pronta e põe o rendimento de verdade. O custo do kg e o estoque do site dependem dele.
-    </p>
-  );
-}
