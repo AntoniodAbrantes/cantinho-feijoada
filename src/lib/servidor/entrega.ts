@@ -10,6 +10,9 @@ export interface Calculo {
 export type Config = typeof ENTREGA;
 export type Rota = (de: Ponto, para: Ponto) => Promise<number>;
 
+// shortcut: limite chutado; o pino muda algumas vezes por pedido, quem passa de 60 numa hora é robô.
+export const LIMITE_ENTREGA_HORA = 60;
+
 // Rota de carro pelo OSRM público, em km. Demora ou erro: quem chamou cai pra linha reta.
 export const rotaOsrm: Rota = async (de, para) => {
   const r = await fetch(`https://router.project-osrm.org/route/v1/driving/${de.lng},${de.lat};${para.lng},${para.lat}?overview=false`, {

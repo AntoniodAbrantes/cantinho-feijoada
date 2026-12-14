@@ -5,6 +5,7 @@ import { adminDb } from "./admin";
 import { ENTREGA } from "@/data/entrega";
 import { calcularEntrega, rotaOsrm, type Config, type Rota } from "./entrega";
 import { calcPedido, itemDoProduto } from "../calc";
+import { espelhoCozinha } from "../cozinha";
 import { descontoDoCupom, erroCupom, normalizarCupom, usosDoCupom } from "../cupom";
 import { FIDELIDADE_PADRAO, cartao, itemPremio, normalizarTelefone, tamanhoDoPedido } from "../fidelidade";
 import { diaLocal, fimDeSemana } from "../format";
@@ -68,6 +69,19 @@ export function lerCorpo(corpo: unknown): { itens: Carrinho; cliente: DadosClien
 }
 
 export const hash = (v: string) => createHash("sha256").update(v).digest("hex").slice(0, 32);
+
+// Contador por hora em limites/{id} (id já com o hash): passou do limite, recusa com 429.
+export async function limitarPorHora(id: string, limite: number, mensagem: string, agora = Date.now()) {
+  const db = adminDb();
+  const hora = Math.floor(agora / 3_600_000);
+  const lim = db.doc(`limites/${id}`);
+  await db.runTransaction(async (t) => {
+    const s = await t.get(lim);
+    const n = s.get("hora") === hora ? (s.get("n") as number) : 0;
+    if (n >= limite) throw new Recusa(429, mensagem);
+    t.set(lim, { hora, n: n + 1 });
+  });
+}
 const lista = <T>(s: FirebaseFirestore.QuerySnapshot) => s.docs.map((d) => ({ ...d.data(), id: d.id }) as T);
 
 // Taxa por distância: calculada aqui, antes da transação (chama o OSRM). Fora da área não grava.
@@ -208,6 +222,7 @@ export async function criarPedido(itens: Carrinho, cliente: DadosCliente, ip: st
     };
 
     t.create(ref, pedido);
+    t.create(db.doc(`cozinha/${ref.id}`), espelhoCozinha(pedido));
     t.create(db.doc(`rastreio/${rastreio}`), publico);
     t.set(contador, { pedidos: numero }, { merge: true });
     t.set(limTel, { hora, n: usado(telS) + 1 });

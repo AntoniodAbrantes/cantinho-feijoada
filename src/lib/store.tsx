@@ -4,6 +4,7 @@ import { onAuthStateChanged, type User } from "firebase/auth";
 import { collection, doc, increment, onSnapshot, orderBy, query, writeBatch, type WriteBatch } from "firebase/firestore";
 import { baixaEstoque, calcPedido } from "./calc";
 import { chave, consumo, diferenca, faltando, nomeCurto } from "./estoque";
+import { espelhoCozinha } from "./cozinha";
 import { diaLocal } from "./format";
 import { sincronizarPotes } from "./potes";
 import { fb } from "./firebase";
@@ -186,6 +187,7 @@ export function StoreProvider({ usuario, children }: { usuario: User; children: 
       const ref = doc(collection(db, "pedidos"));
       const b = writeBatch(db);
       b.set(ref, p);
+      b.set(doc(db, "cozinha", ref.id), espelhoCozinha(p));
       estoqueNoLote(b, p.itens, -1);
       commit(b);
       conferirPotes(p, ref.id);
@@ -200,6 +202,7 @@ export function StoreProvider({ usuario, children }: { usuario: User; children: 
       const alvo = pedidosRef.current.find((p) => p.id === id);
       const b = writeBatch(db);
       b.delete(doc(db, "pedidos", id));
+      b.delete(doc(db, "cozinha", id));
       if (alvo && conta(alvo.status)) estoqueNoLote(b, alvo.itens, 1);
       if (alvo?.rastreio) b.delete(doc(db, "rastreio", alvo.rastreio));
       commit(b);
@@ -214,6 +217,8 @@ export function StoreProvider({ usuario, children }: { usuario: User; children: 
       const { db } = fb();
       const b = writeBatch(db);
       b.update(doc(db, "pedidos", p.id), { status, ...extra, ...(p.status === "novo" && status === "feito" && { aceitoEm: Date.now() }) });
+      // Espelho inteiro (set sem merge): pedido antigo sem espelho também passa a aparecer na TV.
+      b.set(doc(db, "cozinha", p.id), espelhoCozinha({ ...p, status }));
       const taxa = extra.taxaEntrega !== undefined && { taxaEntrega: extra.taxaEntrega, total: calcPedido({ ...p, ...extra }).cobrado };
       if (p.rastreio) b.update(doc(db, "rastreio", p.rastreio), { status, ...(extra.motivoRecusa !== undefined && { motivoRecusa: extra.motivoRecusa }), ...(extra.previsaoEm !== undefined && { previsaoEm: extra.previsaoEm }), ...taxa });
       if (conta(p.status) && !conta(status)) estoqueNoLote(b, p.itens, 1);
@@ -230,6 +235,7 @@ export function StoreProvider({ usuario, children }: { usuario: User; children: 
       const { db } = fb();
       const b = writeBatch(db);
       b.update(doc(db, "pedidos", antes.id), m);
+      b.set(doc(db, "cozinha", antes.id), espelhoCozinha({ ...antes, ...m }));
       if (conta(antes.status)) {
         const de = baixaEstoque(antes.itens);
         const para = baixaEstoque(m.itens);

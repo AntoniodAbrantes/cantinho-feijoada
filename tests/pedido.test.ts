@@ -61,6 +61,11 @@ describe("pedido do site", () => {
     expect(pub).toMatchObject({ numero: 1, status: "novo", nome: "Maria", total: 7490 + 1200 });
     expect(JSON.stringify(pub)).not.toMatch(/99824|Cabo Branco|custo/);
 
+    // TV da cozinha: espelho com o mesmo id, só itens e horários.
+    const ped = (await db.collection("pedidos").get()).docs[0];
+    const tv = (await db.doc(`cozinha/${ped.id}`).get()).data()!;
+    expect(tv).toEqual({ canal: "site", status: "novo", numero: 1, dia: p.dia, criadoEm: p.criadoEm, obs: "", itens: [{ nome: "Feijoada para 2 pessoas", qtd: 1 }, { nome: "Coca-Cola lata", qtd: 2 }] });
+
     // Pedido novo não baixa bebida: só no aceite.
     expect((await db.doc("produtos/coca-lata").get()).get("estoque")).toBe(12);
   });

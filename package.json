@@ -12,6 +12,8 @@
     "seed": "tsx --env-file-if-exists=.env.local scripts/seed.mts",
     "seed:emulador": "FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 GCLOUD_PROJECT=demo-cantinho tsx scripts/seed.mts --exemplos",
     "usuario": "tsx --env-file-if-exists=.env.local scripts/usuario.mts",
+    "cozinha:espelho": "tsx --env-file-if-exists=.env.local scripts/cozinha-espelho.mts",
+    "cozinha:espelho:emulador": "FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 GCLOUD_PROJECT=demo-cantinho tsx scripts/cozinha-espelho.mts",
     "fidelidade:teste": "FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 GCLOUD_PROJECT=demo-cantinho tsx scripts/fidelidade-teste.mts",
     "usuario:emulador": "FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 GCLOUD_PROJECT=demo-cantinho tsx scripts/usuario.mts",
     "test": "vitest run src",

@@ -7,10 +7,10 @@ service cloud.firestore {
       return request.auth != null && request.auth.token.dono == true;
     }
 
-    // Regras somam permissões: pedidos fica fora do caso geral para a validação valer.
+    // Regras somam permissões: pedidos, notas, cozinha e mcp_logs ficam fora do caso geral para a regra própria valer.
     match /{colecao}/{id} {
       allow read: if dono();
-      allow write: if dono() && colecao != 'pedidos' && colecao != 'notas';
+      allow write: if dono() && !(colecao in ['pedidos', 'notas', 'cozinha', 'mcp_logs']);
     }
 
     match /produtos/{id}/historicoPreco/{h} {
@@ -34,13 +34,25 @@ service cloud.firestore {
     }
 
     match /pedidos/{id} {
-      // Tela da cozinha (/cozinha): login com a marca "cozinha", criado pelo servidor; só lê pedidos.
-      allow read: if request.auth != null && request.auth.token.cozinha == true;
       allow delete: if dono();
       allow create, update: if dono()
         && request.resource.data.canal in ['whatsapp', 'ifood', 'food99', 'site']
         && request.resource.data.status in ['novo', 'feito', 'saiu', 'entregue', 'cancelado']
         && request.resource.data.itens is list;
+    }
+
+    // Tela da cozinha (/cozinha): login com a marca "cozinha", criado pelo servidor; só lê o espelho dos pedidos.
+    // O dono grava o espelho junto com o pedido, só com os campos da cozinha (sem cliente, contato nem valores).
+    match /cozinha/{id} {
+      allow read: if dono() || (request.auth != null && request.auth.token.cozinha == true);
+      allow delete: if dono();
+      allow create, update: if dono()
+        && request.resource.data.keys().hasOnly(['numero', 'canal', 'status', 'itens', 'obs', 'criadoEm', 'agendadoPara', 'dia']);
+    }
+
+    // Log das escritas do servidor MCP: só o Admin SDK grava. O dono só lê.
+    match /mcp_logs/{id} {
+      allow read: if dono();
     }
   }
 }

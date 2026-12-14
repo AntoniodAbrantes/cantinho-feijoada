@@ -6,6 +6,7 @@ import * as seed from "../src/data/seed";
 import { exemplos } from "../src/data/exemplos";
 import { baixaEstoque } from "../src/lib/calc";
 import { conta } from "../src/lib/types";
+import { espelhoCozinha } from "../src/lib/cozinha";
 import { db, noEmulador } from "./admin.mts";
 
 const comExemplos = process.argv.includes("--exemplos");
@@ -53,6 +54,7 @@ if (comExemplos && (await db.collection("pedidos").limit(1).get()).empty) {
   for (const p of exemplos()) {
     const b = db.batch();
     b.create(db.doc(`pedidos/${p.id}`), semId(p));
+    b.create(db.doc(`cozinha/${p.id}`), espelhoCozinha(p));
     if (conta(p.status)) for (const [id, q] of Object.entries(baixaEstoque(p.itens))) b.update(db.doc(`produtos/${id}`), { estoque: FieldValue.increment(-q) });
     await b.commit();
     criados++;

@@ -1,6 +1,6 @@
 // Consulta pública dos selos pelo WhatsApp. Devolve só contagem e tamanhos: sem nome, endereço nem pedidos.
 import { adminDb } from "./admin";
-import { Recusa, hash } from "./pedido";
+import { Recusa, hash, limitarPorHora } from "./pedido";
 import { FIDELIDADE_PADRAO, cartao, normalizarTelefone, telefoneValido } from "../fidelidade";
 import type { AjusteSelo, ConfigFidelidade, Pedido, Produto } from "../types";
 
@@ -18,14 +18,7 @@ export function lerConsulta(corpo: unknown) {
 
 export async function consultarSelos(tel: string, ip: string, agora = Date.now()) {
   const db = adminDb();
-  const hora = Math.floor(agora / 3_600_000);
-  const lim = db.doc(`limites/selo-${hash(ip)}`);
-  await db.runTransaction(async (t) => {
-    const s = await t.get(lim);
-    const n = s.get("hora") === hora ? (s.get("n") as number) : 0;
-    if (n >= LIMITE_CONSULTA_HORA) throw new Recusa(429, "Muita consulta daqui. Tenta de novo daqui a pouco.");
-    t.set(lim, { hora, n: n + 1 });
-  });
+  await limitarPorHora(`selo-${hash(ip)}`, LIMITE_CONSULTA_HORA, "Muita consulta daqui. Tenta de novo daqui a pouco.", agora);
   const [cfgS, cliS, pedS, prodS] = await Promise.all([
     db.doc("config/fidelidade").get(),
     db.doc(`fidelidade/${tel}`).get(),

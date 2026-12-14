@@ -6,9 +6,12 @@ import { connectAuthEmulator, getAuth, signInWithCustomToken } from "firebase/au
 import { collection, connectFirestoreEmulator, getFirestore, onSnapshot, query, where } from "firebase/firestore";
 import { config, emulador } from "@/lib/firebase-config";
 import { diaLocal, horaLocal } from "@/lib/format";
-import type { Canal, Pedido, StatusPedido } from "@/lib/types";
+import type { PedidoCozinha } from "@/lib/cozinha";
+import type { Canal, StatusPedido } from "@/lib/types";
 
-// TV da cozinha: só leitura, pedidos do dia ao vivo. Fica ligada o dia todo, sem ninguém mexer.
+type Pedido = PedidoCozinha & { id: string };
+
+// TV da cozinha: só leitura, pedidos do dia ao vivo (espelho em cozinha/{id}, sem dados do cliente). Fica ligada o dia todo, sem ninguém mexer.
 const COLUNAS: { titulo: string; status: StatusPedido; recentesPrimeiro?: boolean }[] = [
   { titulo: "Novo", status: "novo" },
   { titulo: "Preparando", status: "feito" },
@@ -81,7 +84,7 @@ export function Cozinha({ token }: { token: string }) {
     if (!logado) return;
     let espera: ReturnType<typeof setTimeout>;
     const parar = onSnapshot(
-      query(collection(app().db, "pedidos"), where("dia", "==", hoje)),
+      query(collection(app().db, "cozinha"), where("dia", "==", hoje)),
       { includeMetadataChanges: true },
       (s) => {
         setConectado((c) => (s.metadata.fromCache ? (c === null ? null : false) : true));
@@ -241,8 +244,8 @@ function Cartao({ p, agora, pisca, compacto }: { p: Pedido; agora: number; pisca
         <p className={`rounded-[var(--radius-ctl)] bg-carvao font-display uppercase text-milho ${t.encomenda}`}>Encomenda · {horaLocal(p.agendadoPara)}</p>
       )}
       <ul className={`flex flex-col font-semibold leading-tight ${t.itens}`}>
-        {p.itens.map((i) => (
-          <li key={`${i.produtoId}${i.brinde ? "-presente" : ""}`}>
+        {p.itens.map((i, n) => (
+          <li key={n}>
             {i.qtd}× {i.nome}
           </li>
         ))}

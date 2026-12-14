@@ -1,6 +1,6 @@
 // Prévia do cupom no checkout. Só diz se vale e quanto; a rota do pedido confere de novo, na transação.
 import { adminDb } from "./admin";
-import { Recusa, hash } from "./pedido";
+import { Recusa, hash, limitarPorHora } from "./pedido";
 import { erroCupom, normalizarCupom, usosDoCupom } from "../cupom";
 import { normalizarTelefone, telefoneValido } from "../fidelidade";
 import { diaLocal } from "../format";
@@ -20,14 +20,7 @@ export function lerPreviaCupom(corpo: unknown) {
 
 export async function previaCupom({ codigo, telefone, itens }: ReturnType<typeof lerPreviaCupom>, ip: string, agora = Date.now()) {
   const db = adminDb();
-  const hora = Math.floor(agora / 3_600_000);
-  const lim = db.doc(`limites/cupom-${hash(ip)}`);
-  await db.runTransaction(async (t) => {
-    const s = await t.get(lim);
-    const n = s.get("hora") === hora ? (s.get("n") as number) : 0;
-    if (n >= LIMITE_CUPOM_HORA) throw new Recusa(429, "Muita tentativa de cupom daqui. Tenta de novo daqui a pouco.");
-    t.set(lim, { hora, n: n + 1 });
-  });
+  await limitarPorHora(`cupom-${hash(ip)}`, LIMITE_CUPOM_HORA, "Muita tentativa de cupom daqui. Tenta de novo daqui a pouco.", agora);
   const [cS, usosS] = await Promise.all([db.doc(`cupons/${codigo}`).get(), db.collection("pedidos").where("cupom", "==", codigo).get()]);
   const c = cS.exists ? ({ ...cS.data(), id: cS.id } as Cupom) : null;
   const usos = usosS.docs.map((d) => d.data() as Pedido);
