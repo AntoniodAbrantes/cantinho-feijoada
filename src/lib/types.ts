@@ -328,6 +328,7 @@ export interface Compra {
   semNota?: boolean; // compra sem nota fiscal (feira, ambulante): lançada à mão
   pagamento?: Exclude<FormaPagamento, "ifood_online" | "food99_online">;
   potes?: EntradaPote[]; // embalagens: o que já entrou no estoque de potes por esta compra (não entra de novo)
+  criadoEm?: number; // epoch ms; só as lançadas pelo MCP (as das telas não têm)
 }
 
 export interface EntradaPote {

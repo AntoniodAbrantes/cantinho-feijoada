@@ -22,16 +22,19 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.11.0",
+    "@modelcontextprotocol/server": "^2.5.0",
     "firebase": "^13.3.0",
     "firebase-admin": "^14.5.1",
     "jose": "^6.2.17",
     "jsqr": "1.4.0",
     "leaflet": "^1.9.4",
+    "mcp-handler": "^2.5.0",
     "next": "15.5.29",
     "qrcode": "^1.5.4",
     "react": "19.1.0",
     "react-dom": "19.1.0",
-    "web-push": "^3.6.7"
+    "web-push": "^3.6.7",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3",

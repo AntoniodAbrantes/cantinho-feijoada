@@ -64,7 +64,7 @@ Não ative "Aplicar" (enforce) do App Check no Firestore: o sistema e a página 
 ## Deploy na Vercel
 
 1. Suba o repositório para o GitHub e importe na Vercel (framework Next.js, sem configuração extra).
-2. Em Settings > Environment Variables, cadastre as 4 variáveis `NEXT_PUBLIC_FIREBASE_*` do `.env.local` e `FIREBASE_SERVICE_ACCOUNT` (o conteúdo inteiro do `service-account.json`, marcado como sensível). Sem ela o site não mostra o cardápio.
+2. Em Settings > Environment Variables, cadastre as 4 variáveis `NEXT_PUBLIC_FIREBASE_*` do `.env.local` e `FIREBASE_SERVICE_ACCOUNT` (o conteúdo inteiro do `service-account.json`, marcado como sensível). Sem ela o site não mostra o cardápio. As outras (`ANTHROPIC_API_KEY`, `COZINHA_TOKEN`, `MCP_TOKEN`, `MCP_TOKEN_ESCRITA`, Web Push, entrega) estão explicadas no `.env.example`.
 3. Depois do primeiro deploy, no Firebase: Authentication > Settings > **Authorized domains**, adicione o domínio da Vercel (ex.: `cantinho.vercel.app`).
 4. No celular, abra o site e use "Adicionar à tela inicial".
 
@@ -78,6 +78,21 @@ Não ative "Aplicar" (enforce) do App Check no Firestore: o sistema e a página 
 - O pedido vai para `POST /api/pedido` (`src/lib/servidor/pedido.ts`). O navegador manda só quantidades e dados de entrega; o servidor confere App Check (token de uso único), loja aberta, limites (3 pedidos por WhatsApp e 10 por IP a cada hora), cardápio e estoque, recalcula preço e total pelo cadastro e grava pedido `novo`, `rastreio` e número numa transação só. O navegador nunca escreve no Firestore.
 - Depois de pedir, o cliente vai para `/pedido/<token>`: número, itens, total e status ao vivo (Recebido, Aceito, Saiu pra entrega, Entregue, ou "não foi aceito" com o motivo). O aparelho guarda os últimos pedidos e a página inicial mostra "Acompanhar seu pedido" por 12 horas.
 - `npm run dev:emulador` também serve o site em <http://localhost:3000>.
+
+## Tela da cozinha (`/cozinha`)
+
+- TV da cozinha, só leitura: pedidos do dia em três colunas (Novo, Preparando, Pronto/Saiu), com sirene quando chega pedido e cor pelo tempo de espera.
+- Abre em `/cozinha?k=<COZINHA_TOKEN>`; sem a chave certa a página dá 404. A TV entra com um login próprio (marca `cozinha`) que só lê a coleção `cozinha`, o espelho dos pedidos sem dados do cliente.
+- O espelho é gravado junto com o pedido (sistema e site). Pra preencher o dos pedidos antigos: `npm run cozinha:espelho` (com `GOOGLE_APPLICATION_CREDENTIALS`), antes de publicar as regras novas.
+
+## Servidor MCP (`/api/mcp`)
+
+O Claude lê os dados do sistema por um conector MCP (Streamable HTTP).
+
+- **Tokens:** `MCP_TOKEN` só lê; `MCP_TOKEN_ESCRITA` lê e escreve. Vão no header `Authorization: Bearer <token>` ou no caminho `/api/mcp/<token>` (o conector personalizado do Claude só aceita URL).
+- **Leitura:** `listar_pedidos` (100 por página), `resumo_vendas`, `listar_encomendas`, `listar_compras`, `custo_producao`, `clientes_fidelidade`. Cliente aparece só com nome e bairro.
+- **Escrita** (só com o token de escrita): `lancar_compra` (recusa a mesma data + total + categoria nas últimas 24 h, e qualquer compra igual lançada pelas telas), `atualizar_preco`, `atualizar_tempo_entrega`. No máximo 30 escritas por hora; cada uma grava em `mcp_logs` no mesmo lote.
+- O token na URL aparece nos logs de acesso da Vercel: se vazar, troque na Vercel e publique de novo.
 
 ## Pedidos ao vivo (`/admin/ao-vivo`)
 
@@ -134,9 +149,12 @@ firestore.rules        regras de segurança
 | `premissasHistorico` | cada alteração de premissa (antes, depois, quando) |
 | `produtos` (+ `historicoPreco`) | cardápio, preços por canal, custo, peso, estoque de bebida; `ativoSite` e `esgotadoSite` (o site usa o preço do WhatsApp) |
 | `producoes` | data, rendimento, insumos com preço pago |
-| `pedidos` | itens com preço/custo congelados, desconto, entrega, pagamento, taxas, status; canal `whatsapp`, `ifood` ou `site` |
+| `pedidos` | itens com preço/custo congelados, desconto, entrega, pagamento, taxas, status; canal `whatsapp`, `ifood`, `food99` (99Food) ou `site` |
+| `cozinha` | espelho do pedido pra TV da cozinha: número, canal, status, itens, observação e horários (sem cliente, contato nem valores) |
 | `rastreio` | o que o cliente do site vê do pedido (sem custo, lucro, telefone nem endereço); leitura pública só pelo token |
 | `config/contador` | último número de pedido do site |
 | `limites` | contagem de pedidos por hora, por WhatsApp e por IP (guardados como hash) |
 | `compras` | tudo que saiu do caixa |
 | `cenarios` | porções por dia de cada cenário da projeção |
+| `fechamentos` | conferência de cada dia com o painel do iFood/99 e o caixa |
+| `mcp_logs` | toda escrita feita pelo servidor MCP (só o servidor grava; o dono só lê) |

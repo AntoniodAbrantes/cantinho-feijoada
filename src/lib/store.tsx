@@ -10,7 +10,7 @@ import { sincronizarPotes } from "./potes";
 import { fb } from "./firebase";
 import { FIDELIDADE_PADRAO } from "./fidelidade";
 import { TEMPO_PADRAO } from "./tempo";
-import { premissas as premissasPadrao } from "@/data/seed";
+import { premissasComPadrao } from "./meta";
 import { conta, type Apelido, type Cupom, type ClienteFidelidade, type ConfigFidelidade, type TempoEntrega, type Baixa, type ConfigEstoque, type Embalagem, type Fechamento, type Loja, type Cenario, type Compra, type Pedido, type Premissas, type Producao, type Produto, type StatusPedido } from "./types";
 
 // set faz merge; delete apaga. Tudo num lote só: atômico e funciona offline.
@@ -63,13 +63,6 @@ interface Store extends Omit<Dados, "premissas"> {
 const Ctx = createContext<Store | null>(null);
 const vazio: Dados = { produtos: [], premissas: null, producoes: [], pedidos: [], compras: [], apelidos: [], cenarios: [], embalagens: [], baixas: [], estoque: null, fidelidade: [], cupons: [], fechamentos: [], cfgFidelidade: FIDELIDADE_PADRAO, tempo: TEMPO_PADRAO };
 const COLECOES = 15;
-
-// Premissa nova que o banco ainda não tem vem do seed. A parte de Site/WhatsApp (antes era "o resto") fecha os 100%.
-function comPadrao(salvas: Premissas): Premissas {
-  const p = { ...premissasPadrao, ...salvas };
-  if (!salvas.parteDiretoBp) p.parteDiretoBp = { valor: Math.max(0, 10000 - p.parteIfoodBp.valor - p.parte99Bp.valor), origem: "O resto das vendas", estimativa: true };
-  return p;
-}
 
 // Mexe no estoque das bebidas do pedido dentro do mesmo lote (atômico e funciona offline).
 function estoqueNoLote(b: WriteBatch, itens: Pedido["itens"], sinal: 1 | -1) {
@@ -174,7 +167,7 @@ export function StoreProvider({ usuario, children }: { usuario: User; children: 
       onSnapshot(
         doc(db, "config", "premissas"),
         (s) => {
-          setDados((d) => ({ ...d, premissas: s.exists() ? comPadrao(s.data() as Premissas) : null }));
+          setDados((d) => ({ ...d, premissas: s.exists() ? premissasComPadrao(s.data() as Premissas) : null }));
           pronto("premissas");
         },
         falhou,

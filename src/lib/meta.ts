@@ -1,5 +1,13 @@
 import { bpFmt, brl, kg } from "./format";
+import { premissas as premissasPadrao } from "@/data/seed";
 import type { Premissas } from "./types";
+
+// Premissa nova que o banco ainda não tem vem do seed. A parte de Site/WhatsApp (antes era "o resto") fecha os 100%.
+export function premissasComPadrao(salvas: Partial<Premissas> | undefined): Premissas {
+  const p = { ...premissasPadrao, ...salvas };
+  if (!salvas?.parteDiretoBp) p.parteDiretoBp = { valor: Math.max(0, 10000 - p.parteIfoodBp.valor - p.parte99Bp.valor), origem: "O resto das vendas", estimativa: true };
+  return p;
+}
 
 export type Tipo = "dinheiro" | "pct" | "peso" | "inteiro" | "base";
 
