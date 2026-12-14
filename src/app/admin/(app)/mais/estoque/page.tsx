@@ -177,7 +177,7 @@ function RegistrarCompra({ inicial, onFechar }: { inicial: string; onFechar: () 
     lote([
       { caminho: `embalagens/${e.id}`, dados: { quantidade: increment(qtd), ...(custo !== null && { custo }) } },
       { caminho: `movimentacoes/${novoId("movimentacoes")}`, dados: { em, dia, embalagemId: e.id, qtd, tipo: "compra", pedidoId: null, obs: valor ? `Pago ${brl(valor)}` : "" } },
-      ...(valor && caixa ? [{ caminho: `compras/${novoId("compras")}`, dados: { data: dia, descricao: `${e.nome}: ${qtd} un`, categoria: "embalagens", valor, obs: "Lançado pelo estoque de potes" } }] : []),
+      ...(valor && caixa ? [{ caminho: `compras/${novoId("compras")}`, dados: { data: dia, descricao: `${e.nome}: ${qtd} un`, categoria: "embalagens", valor, obs: "Lançado pelo estoque de potes", potes: [{ embalagemId: e.id, qtd }] } }] : []),
     ]);
     avisar(`${nomeCurto(e)}: +${qtd} no estoque.${valor && caixa ? ` ${brl(valor)} no caixa.` : ""}`);
     onFechar();

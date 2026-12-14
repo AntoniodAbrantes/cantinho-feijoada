@@ -2,9 +2,18 @@ import { calcPedido, custoPorKg, custoProducao } from "./calc";
 import { diaLocal, fimDeSemana, somaDias } from "./format";
 import { conta, type Canal, type FormaPagamento, type Pedido, type Premissas, type Producao, type StatusPedido } from "./types";
 
+const comCusto = (p: Producao, prem: Premissas) => ({ producao: p, custo: custoProducao(p, prem), custoKg: custoPorKg(custoProducao(p, prem), p.rendimentoG) });
+export const ehEncomendaProducao = (p: Pick<Producao, "tipo">) => p.tipo === "encomenda";
+
+// Panela do fim de semana que vale no dia. Produção de encomenda fica de fora: só vale pra quem escolhe ela.
 export function producaoDoDia(producoes: Producao[], dia: string, prem: Premissas) {
-  const p = [...producoes].sort((a, b) => b.data.localeCompare(a.data)).find((x) => x.data <= dia);
-  return p ? { producao: p, custo: custoProducao(p, prem), custoKg: custoPorKg(custoProducao(p, prem), p.rendimentoG) } : null;
+  const p = [...producoes].sort((a, b) => b.data.localeCompare(a.data)).find((x) => x.data <= dia && !ehEncomendaProducao(x));
+  return p ? comCusto(p, prem) : null;
+}
+
+export function producaoPorId(producoes: Producao[], id: string, prem: Premissas) {
+  const p = producoes.find((x) => x.id === id);
+  return p ? comCusto(p, prem) : null;
 }
 
 export function taxasDoMomento(canal: Canal, pagamento: FormaPagamento, p: Premissas) {
@@ -22,7 +31,9 @@ export function panela(producoes: Producao[], pedidos: Pedido[], prem: Premissas
   const fds = fimDeSemana(dia);
   const prod = producaoDoDia(producoes, somaDias(fds, 2), prem);
   if (!prod) return null;
-  const vendido = pedidos.filter((p) => p.fimDeSemana === fds && contar(p.status)).reduce((s, p) => s + calcPedido(p).pesoG, 0);
+  // Encomenda feita na panela de encomenda não tira da panela do fim de semana.
+  const separadas = new Set(producoes.filter(ehEncomendaProducao).map((p) => p.id));
+  const vendido = pedidos.filter((p) => p.fimDeSemana === fds && contar(p.status) && !separadas.has(p.producaoId)).reduce((s, p) => s + calcPedido(p).pesoG, 0);
   const total = prod.producao.rendimentoG;
   return { ...prod, total, vendido, resta: Math.max(0, total - vendido) };
 }

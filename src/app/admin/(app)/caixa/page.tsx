@@ -12,6 +12,9 @@ import type { Compra, Produto } from "@/lib/types";
 import { Botao, Chips, Dinheiro, Esqueleto, Estimativa, EtiquetaCanal, Painel, Rotulo, Vazio } from "@/components/ui";
 import { Campo, Interruptor, Texto, Valor } from "@/components/campos";
 import { Confirmar, Folha } from "@/components/folha";
+import { EntradaPotes } from "@/components/entrada-potes";
+import { nomeCurto, potesJaEntraram } from "@/lib/estoque";
+import { NOME_PAGAMENTO, PAGAMENTOS } from "@/lib/site";
 
 const NOME_CAT = Object.fromEntries(CATEGORIAS.map((c) => [c.v, c.t]));
 
@@ -45,18 +48,21 @@ export default function Caixa() {
 }
 
 function Compras() {
-  const { compras, lote, avisar } = useStore();
+  const { compras, estoque, lote, avisar } = useStore();
   const router = useRouter();
   const [aberta, setAberta] = useState<Compra | null>(null);
+  const [entrada, setEntrada] = useState<Compra | null>(null); // compra de embalagens nova: pergunta os potes
   const total = compras.reduce((s, c) => s + c.valor, 0);
   const porCat = CATEGORIAS.map((c) => ({ ...c, valor: compras.filter((x) => x.categoria === c.v).reduce((s, x) => s + x.valor, 0) })).filter((c) => c.valor).sort((a, b) => b.valor - a.valor);
   const dias = [...new Set(compras.map((c) => c.data))];
 
   const salvar = (c: Compra) => {
-    const { id, ...dados } = c;
-    lote([{ caminho: `compras/${id || novoId("compras")}`, dados }]);
+    const { id: antigo, ...dados } = c;
+    const id = antigo || novoId("compras");
+    lote([{ caminho: `compras/${id}`, dados }]);
     setAberta(null);
     avisar(`${c.descricao}: ${brl(c.valor)} lançado.`);
+    if (!antigo && c.categoria === "embalagens" && estoque && !potesJaEntraram(c)) setEntrada({ ...c, id });
   };
 
   return (
@@ -67,7 +73,7 @@ function Compras() {
         </Botao>
         <Botao onClick={() => setAberta({ id: "", data: diaLocal(), descricao: "", categoria: "ingredientes", valor: 0, obs: "" })}>À mão</Botao>
         {compras.length > 0 && (
-          <Botao variante="fantasma" onClick={() => baixarCsv("compras.csv", compras.map((c) => ({ data: dataBr(c.data), descricao: c.descricao, categoria: NOME_CAT[c.categoria], valor: reais(c.valor), obs: c.obs })))}>
+          <Botao variante="fantasma" onClick={() => baixarCsv("compras.csv", compras.map((c) => ({ data: dataBr(c.data), descricao: c.descricao, categoria: NOME_CAT[c.categoria], valor: reais(c.valor), sem_nota: c.semNota ? "Sim" : "", pagamento: c.pagamento ? NOME_PAGAMENTO[c.pagamento] : "", obs: c.obs })))}>
             CSV
           </Botao>
         )}
@@ -100,7 +106,10 @@ function Compras() {
                   <li key={c.id}>
                     <button onClick={() => setAberta(c)} className="flex min-h-14 w-full items-center gap-3 px-4 py-2.5 text-left active:bg-tisna">
                       <span className="flex-1">
-                        <span className="block">{c.descricao}</span>
+                        <span className="block">
+                          {c.descricao}
+                          {c.semNota && <span className="ml-2 rounded-full border border-milho px-2 text-xs font-bold uppercase tracking-wider text-milho">sem nota</span>}
+                        </span>
                         <span className="block text-sm text-creme-3">{[NOME_CAT[c.categoria], c.obs].filter(Boolean).join(" · ")}</span>
                       </span>
                       <span className="num font-semibold">{brl(c.valor)}</span>
@@ -112,15 +121,20 @@ function Compras() {
           ))}
         </>
       )}
-      {aberta && <EditorCompra inicial={aberta} onSalvar={salvar} onFechar={() => setAberta(null)} />}
+      {aberta && <EditorCompra inicial={aberta} onSalvar={salvar} onFechar={() => setAberta(null)} onEntrada={(c) => (setAberta(null), setEntrada(c))} />}
+      {entrada && <EntradaPotes compra={entrada} onFim={() => setEntrada(null)} />}
     </>
   );
 }
 
 const campoData = "min-h-12 w-full rounded-[var(--radius-ctl)] border border-linha bg-carvao px-3 text-lg text-creme focus:border-milho focus:outline-none";
 
-function EditorCompra({ inicial, onSalvar, onFechar }: { inicial: Compra; onSalvar: (c: Compra) => void; onFechar: () => void }) {
-  const { compras, lote, avisar } = useStore();
+function EditorCompra({ inicial, onSalvar, onFechar, onEntrada }: { inicial: Compra; onSalvar: (c: Compra) => void; onFechar: () => void; onEntrada: (c: Compra) => void }) {
+  const { compras, embalagens, estoque, lote, avisar } = useStore();
+  const nomePote = (id: string) => {
+    const e = embalagens.find((x) => x.id === id);
+    return e ? nomeCurto(e) : id;
+  };
   const [c, setC] = useState(inicial);
   const [apagar, setApagar] = useState(false);
   // Compra que veio de nota sai junto com a nota inteira: assim a nota pode ser lançada de novo.
@@ -136,7 +150,24 @@ function EditorCompra({ inicial, onSalvar, onFechar }: { inicial: Compra; onSalv
           </div>
           <Chips rotulo="Categoria" valor={c.categoria} onChange={(categoria) => setC({ ...c, categoria })} opcoes={CATEGORIAS} />
           {c.categoria === "bebidas" && !inicial.id && <p className="text-sm text-creme-3">Depois dá entrada nas latas e garrafas na aba Bebidas, pro estoque bater.</p>}
+          {!inicial.notaId && (
+            <>
+              <Interruptor rotulo="Sem nota" ligado={!!c.semNota} onChange={(semNota) => setC({ ...c, semNota, ...(semNota && !c.pagamento && { pagamento: "pix" }) })} />
+              {c.semNota && <Chips rotulo="Forma de pagamento" valor={c.pagamento ?? "pix"} onChange={(pagamento) => setC({ ...c, pagamento })} opcoes={PAGAMENTOS} />}
+            </>
+          )}
           <Texto rotulo="Observação" valor={c.obs} onChange={(obs) => setC({ ...c, obs })} />
+          {inicial.id && inicial.categoria === "embalagens" && estoque && (
+            potesJaEntraram(inicial) ? (
+              <p className="text-sm text-creme-3">
+                Já entrou no estoque{inicial.potes?.length ? `: ${inicial.potes.map((x) => `${x.qtd}× ${nomePote(x.embalagemId)}`).join(", ")}` : " (pela tela de Estoque)"}.
+              </p>
+            ) : (
+              <Botao variante="fantasma" onClick={() => onEntrada(inicial)} className="self-start">
+                Dar entrada dos potes no estoque
+              </Botao>
+            )
+          )}
           {c.itens && (
             <ul className="flex flex-col gap-1 text-sm">
               {c.itens.map((i, n) => (

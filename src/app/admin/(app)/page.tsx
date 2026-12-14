@@ -202,6 +202,11 @@ function Producao({ pedidos, hoje }: { pedidos: Pedido[]; hoje: string }) {
       <div className="h-3 overflow-hidden rounded-full bg-tisna" role="progressbar" aria-valuenow={Math.round(uso * 100)} aria-valuemin={0} aria-valuemax={100} aria-label="Feijoada vendida">
         <div className={cx("h-full rounded-full transition-[width] duration-200", perto ? "bg-prejuizo" : "bg-creme")} style={{ width: `${Math.min(100, uso * 100)}%` }} />
       </div>
+      {prod.producao.rendimentoEstimativa && (
+        <Link href={`/admin/mais/producoes/${prod.producao.id}`} className="font-semibold text-milho underline underline-offset-4">
+          Pese a panela pronta e põe o rendimento
+        </Link>
+      )}
       {perto && <p className="font-semibold text-prejuizo">{resta ? "Tá acabando! Avisa no status que é por encomenda." : "Esgotou. Que fim de semana!"}</p>}
       <p className="text-creme-2">
         Ainda dá pra {tamanhos.map((p, i) => `${i ? (i === tamanhos.length - 1 ? " ou " : ", ") : ""}${porcoes(Math.floor(resta / p.pesoFeijoadaG), p.curto)}`).join("")}.

@@ -130,8 +130,12 @@ export interface Insumo {
   compraId?: string; // puxado de uma compra lançada pela nota
 }
 
+// "encomenda": panela separada, só pros pedidos de encomenda que apontam pra ela. Ausente = fim de semana.
+export type TipoProducao = "fim_de_semana" | "encomenda";
+
 export interface Producao {
   id: string;
+  tipo?: TipoProducao;
   data: string; // aaaa-mm-dd
   rendimentoG: number;
   rendimentoEstimativa: boolean;
@@ -319,6 +323,14 @@ export interface Compra {
   obs: string;
   itens?: ItemCompra[]; // itens da nota, quando lançada com detalhe
   notaId?: string; // nota de onde veio; uma nota vira uma compra por categoria
+  semNota?: boolean; // compra sem nota fiscal (feira, ambulante): lançada à mão
+  pagamento?: Exclude<FormaPagamento, "ifood_online" | "food99_online">;
+  potes?: EntradaPote[]; // embalagens: o que já entrou no estoque de potes por esta compra (não entra de novo)
+}
+
+export interface EntradaPote {
+  embalagemId: string;
+  qtd: number;
 }
 
 export interface ItemCompra {

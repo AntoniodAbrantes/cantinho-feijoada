@@ -50,7 +50,9 @@ export default function Producoes() {
               <li key={p.id}>
                 <Link href={`/admin/mais/producoes/${p.id}`} className="flex items-center gap-3 rounded-[var(--radius-card)] bg-brasa p-4 active:bg-tisna">
                   <span className="flex-1">
-                    <span className="block text-lg font-semibold">Produção de {dataBr(p.data)}</span>
+                    <span className="block text-lg font-semibold">
+                      {p.tipo === "encomenda" ? "Encomenda" : "Produção"} de {dataBr(p.data)}
+                    </span>
                     <span className="block text-creme-2">
                       {brl(total)} · rende {kg(p.rendimentoG)} {p.rendimentoEstimativa && <Estimativa />}
                     </span>

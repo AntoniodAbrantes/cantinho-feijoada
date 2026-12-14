@@ -6,7 +6,7 @@ import { brl, dataBr, igual, kg, somaDias } from "@/lib/format";
 import { comprasDaFeijoada, comprasDoPeriodo, insumosDaCompra } from "@/lib/nota";
 import { useStore } from "@/lib/store";
 import type { Insumo, Producao } from "@/lib/types";
-import { Botao, Dinheiro, Esqueleto, Estimativa, Linha, Painel, Rotulo, Vazio } from "@/components/ui";
+import { Botao, Chips, Dinheiro, Esqueleto, Estimativa, Linha, Painel, Rotulo, Vazio } from "@/components/ui";
 import { Campo, Interruptor, Texto, Valor } from "@/components/campos";
 import { Confirmar, Folha } from "@/components/folha";
 import { Titulo } from "@/components/voltar";
@@ -65,6 +65,15 @@ function Editor({ inicial }: { inicial: Producao }) {
         <Valor rotulo="Rendimento" valor={p.rendimentoG} onChange={(rendimentoG) => setP({ ...p, rendimentoG })} prefixo="" sufixo="kg" casas={3} />
       </div>
       <Interruptor rotulo="Rendimento é estimativa" ligado={p.rendimentoEstimativa} onChange={(rendimentoEstimativa) => setP({ ...p, rendimentoEstimativa })} destaque />
+      {p.rendimentoEstimativa && <AvisoPesar />}
+
+      <div className="flex flex-col gap-2">
+        <Rotulo>Panela</Rotulo>
+        <Chips rotulo="Tipo de produção" valor={p.tipo ?? "fim_de_semana"} onChange={(tipo) => setP({ ...p, tipo })} opcoes={[{ v: "fim_de_semana", t: "Fim de semana" }, { v: "encomenda", t: "Encomenda" }]} />
+        <p className="text-sm text-creme-3">
+          {p.tipo === "encomenda" ? "Panela separada: só vale pras encomendas que escolherem ela. Não entra no estoque do site." : "Vale pros pedidos do fim de semana e pro estoque do site."}
+        </p>
+      </div>
 
       <section className="flex flex-col gap-2">
         <Rotulo>Insumos (o que foi pago)</Rotulo>
@@ -205,3 +214,12 @@ function PuxarCompras({ p, onPuxar, onFechar }: { p: Producao; onPuxar: (i: Insu
   );
 }
 
+
+// Rendimento chutado: o custo do kg e o "esgotou" do site dependem do peso de verdade.
+function AvisoPesar() {
+  return (
+    <p role="status" className="rounded-[var(--radius-ctl)] border-2 border-milho px-4 py-3 font-semibold text-milho">
+      Pese a panela pronta e põe o rendimento de verdade. O custo do kg e o estoque do site dependem dele.
+    </p>
+  );
+}

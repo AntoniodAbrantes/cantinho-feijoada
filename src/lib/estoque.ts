@@ -1,5 +1,5 @@
 // Estoque de potes: contas puras (sem Firestore). Quantidades inteiras; consumo positivo = sai do estoque.
-import { conta, type ConfigEstoque, type Embalagem, type Pedido, type Produto, type TipoMovimento } from "./types";
+import { conta, type Compra, type ConfigEstoque, type Embalagem, type Pedido, type Produto, type TipoMovimento } from "./types";
 
 type Mapa = Record<string, number>;
 type PedidoPotes = Pick<Pedido, "itens" | "status" | "dia" | "semPote" | "poteExtra">;
@@ -101,3 +101,16 @@ export function potesUsados(pedidos: PedidoPotes[], produtos: Pick<Produto, "id"
 
 const CANAIS = { whatsapp: "WhatsApp", ifood: "iFood", food99: "99Food", site: "Site" } as const;
 export const descPedido = (p: Pick<Pedido, "canal" | "numero" | "cliente">) => [CANAIS[p.canal], p.numero && `nº ${p.numero}`, p.cliente].filter(Boolean).join(" · ");
+
+// Compra de embalagens que já deu entrada no estoque: pela tela de Estoque (antes do campo potes, pela observação) ou aqui.
+export const potesJaEntraram = (c: Pick<Compra, "potes" | "obs">) => !!c.potes || c.obs === "Lançado pelo estoque de potes";
+
+export interface LinhaEntrada {
+  embalagemId: string;
+  qtd: number;
+  valor: number; // centavos pagos por essa linha; 0 = não sabe (o custo do pote fica como está)
+}
+
+// Linhas que valem (pote escolhido e quantidade) e o custo unitário de cada uma (null = sem valor).
+export const entradasValidas = (linhas: LinhaEntrada[]) =>
+  linhas.filter((l) => l.embalagemId && l.qtd > 0).map((l) => ({ ...l, custo: l.valor > 0 ? Math.round(l.valor / l.qtd) : null }));

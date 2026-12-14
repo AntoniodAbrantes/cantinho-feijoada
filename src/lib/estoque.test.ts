@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { cargaInicial, configEstoque, embalagens, receitas } from "@/data/estoque";
-import { chave, consumo, daPraMais, diferenca, faltando, nivel, potesUsados, somar } from "./estoque";
+import { chave, consumo, daPraMais, diferenca, entradasValidas, faltando, nivel, potesJaEntraram, potesUsados, somar } from "./estoque";
 import type { Embalagem, ItemPedido, Pedido, StatusPedido } from "./types";
 
 const produtos = Object.entries(receitas).map(([id, potes]) => ({ id, potes }));
@@ -102,4 +102,18 @@ it("carga inicial: compra − vendas bate com a contagem", () => {
   const usado = somar(vendas.map((v) => consumo(v, produtos, configEstoque, hoje)));
   for (const [id, q] of Object.entries(cargaInicial.esperado)) expect([id, (cargaInicial.compra[id] ?? 0) - (usado[id] ?? 0)]).toEqual([id, q]);
   expect(usado["pote-100"] ?? usado["pote-145"]).toBeUndefined(); // fora do controle
+});
+
+describe("entrada de potes pela compra", () => {
+  it("vale só linha com pote e quantidade; custo unitário quando tem valor", () => {
+    expect(entradasValidas([{ embalagemId: "pote-500", qtd: 50, valor: 4000 }, { embalagemId: "", qtd: 10, valor: 0 }, { embalagemId: "pote-250", qtd: 0, valor: 100 }, { embalagemId: "pote-750", qtd: 3, valor: 0 }])).toEqual([
+      { embalagemId: "pote-500", qtd: 50, valor: 4000, custo: 80 },
+      { embalagemId: "pote-750", qtd: 3, valor: 0, custo: null },
+    ]);
+  });
+  it("compra que já deu entrada não entra de novo", () => {
+    expect(potesJaEntraram({ obs: "" })).toBe(false);
+    expect(potesJaEntraram({ obs: "", potes: [] })).toBe(true);
+    expect(potesJaEntraram({ obs: "Lançado pelo estoque de potes" })).toBe(true);
+  });
 });

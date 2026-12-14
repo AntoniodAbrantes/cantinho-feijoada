@@ -10,6 +10,7 @@ import { novoId, useStore } from "@/lib/store";
 import type { CategoriaCompra, Compra, Producao } from "@/lib/types";
 import { Botao, Chips, Dinheiro, Esqueleto, Painel, Rotulo, cx } from "@/components/ui";
 import { Campo, Interruptor, Texto, Valor, estiloCampo } from "@/components/campos";
+import { EntradaPotes } from "@/components/entrada-potes";
 import { Confirmar, Folha } from "@/components/folha";
 import { Titulo } from "@/components/voltar";
 
@@ -230,7 +231,7 @@ type Cabecalho = { data: string; mercado: string; cnpj: string; pagamento: strin
 
 /* 2. Revisão: cada linha com nome e categoria; a soma tem que bater com o total. */
 function Revisao({ leitura, onDescartar }: { leitura: Leitura; onDescartar: () => void }) {
-  const { apelidos, lote, avisar } = useStore();
+  const { apelidos, estoque, lote, avisar } = useStore();
   const router = useRouter();
   const { nota } = leitura;
   const porNome = useMemo(() => Object.fromEntries(apelidos.map((a) => [a.id, a])), [apelidos]);
@@ -242,6 +243,7 @@ function Revisao({ leitura, onDescartar }: { leitura: Leitura; onDescartar: () =
   const [erro, setErro] = useState("");
   const [naoBate, setNaoBate] = useState(false);
   const [feijoada, setFeijoada] = useState<Compra | null>(null);
+  const [potes, setPotes] = useState<Compra | null>(null); // compra de embalagens da nota: quais potes chegaram
 
   const { soma, diferenca } = conferirNota(linhas, cab.total, cab.desconto);
   const semCategoria = linhas.filter((l) => !l.ignorar && !l.categoria).length;
@@ -280,10 +282,21 @@ function Revisao({ leitura, onDescartar }: { leitura: Leitura; onDescartar: () =
       lote(caminhos.map((caminho) => ({ caminho, apagar: true }))),
     );
     const daFeijoada = comprasDaFeijoada(r.compras)[0];
+    const deEmbalagem = estoque ? r.compras.find((c) => c.categoria === "embalagens") : undefined;
     if (daFeijoada) setFeijoada(daFeijoada);
-    else router.push("/admin/caixa");
+    if (deEmbalagem) setPotes(deEmbalagem);
+    else if (!daFeijoada) router.push("/admin/caixa");
   };
 
+  // Um item da nota por linha, com o valor pago; o dono escolhe o pote de cada um.
+  if (potes)
+    return (
+      <EntradaPotes
+        compra={potes}
+        inicial={(potes.itens ?? []).map((i) => ({ embalagemId: "", qtd: i.unidade === "un" ? Math.round(i.qtd) : 0, valor: i.valor - (i.desconto ?? 0) }))}
+        onFim={() => (setPotes(null), !feijoada && router.push("/admin/caixa"))}
+      />
+    );
   if (feijoada) return <UsarNaProducao compra={feijoada} />;
 
   const trocar = (i: number, nova: LinhaNota[]) => setLinhas([...linhas.slice(0, i), ...nova, ...linhas.slice(i + 1)]);

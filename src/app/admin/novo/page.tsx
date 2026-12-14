@@ -4,7 +4,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { calcPedido, custoPorcao, itemDoProduto } from "@/lib/calc";
 import { brl, dataBr, diaLocal, fimDeSemana, nomeDia, reais, somaDias } from "@/lib/format";
-import { producaoDoDia, taxasDoMomento } from "@/lib/pedido";
+import { ehEncomendaProducao, producaoDoDia, producaoPorId, taxasDoMomento } from "@/lib/pedido";
 import { useStore, type Edicao } from "@/lib/store";
 import { ehApp, ehSimples, type Canal, type Categoria, type Desconto, type Entregador, type FormaPagamento, type Pedido, type Produto } from "@/lib/types";
 import { Botao, CANAL, Chips, Dinheiro, Esqueleto, Rotulo, Selo, cx } from "@/components/ui";
@@ -100,7 +100,12 @@ function NovoPedido({ original: o }: { original?: Pedido }) {
   const [diaEditado, setDiaEditado] = useState(o?.dia ?? ""); // edição: data do pedido (fora do site)
   const hoje = o ? diaEditado : encomenda || diaLocal();
   const dataInvalida = encomenda !== "" && encomenda < amanha;
-  const prod = producaoDoDia(producoes, hoje, premissas);
+  // Encomenda pode sair de uma panela separada (produção do tipo encomenda); o padrão é a do fim de semana.
+  const ehEnc = o ? o.dia > diaLocal(o.criadoEm) : encomenda !== "";
+  const separadas = producoes.filter(ehEncomendaProducao).sort((a, b) => b.data.localeCompare(a.data)).slice(0, 6);
+  const [origem, setOrigem] = useState(() => (o && producoes.some((p) => p.id === o.producaoId && ehEncomendaProducao(p)) ? o.producaoId : ""));
+  const doFds = producaoDoDia(producoes, hoje, premissas);
+  const prod = (ehEnc && origem && producaoPorId(producoes, origem, premissas)) || doFds;
   // Selo do Cantinho pelo WhatsApp: mesmo cartão e mesma regra do site (apps não participam).
   const selos = useCartao(!ehApp(canal) ? telefone : undefined);
   const [escolha, setEscolha] = useState({ usar: true, escolhidoId: "" });
@@ -160,6 +165,7 @@ function NovoPedido({ original: o }: { original?: Pedido }) {
     setUsouPote(true);
     setExtra({ qtd: 0, tipo: POTES_EXTRA[0].v });
     setTelefone("");
+    setOrigem("");
   };
   // Achou o número: puxa o nome do último pedido dele.
   const mudarTelefone = (v: string) => {
@@ -180,8 +186,8 @@ function NovoPedido({ original: o }: { original?: Pedido }) {
       });
       const desloca = Date.parse(hoje) - Date.parse(o.dia); // dias inteiros: Fortaleza não tem horário de verão
       const novaData = hoje !== o.dia && datas({ ...o, dia: hoje, fimDeSemana: fimDeSemana(hoje), producaoId: prod?.producao.id ?? "", lembreteEm: null, lembreteVistoEm: null, ...(o.agendadoPara && { agendadoPara: o.agendadoPara + desloca }) });
-      const novo = { ...campos({ ...pedido, cliente: cliente.trim(), bairro: bairro.trim(), obs: obs.trim(), telefone: telefoneValido(tel) ? tel : "" }), ...novaData };
-      const antes = { ...campos(o), ...(novaData && datas(o)) };
+      const novo = { ...campos({ ...pedido, cliente: cliente.trim(), bairro: bairro.trim(), obs: obs.trim(), telefone: telefoneValido(tel) ? tel : "" }), ...(ehEnc && { producaoId: prod?.producao.id ?? "" }), ...novaData };
+      const antes = { ...campos(o), ...(ehEnc && { producaoId: o.producaoId }), ...(novaData && datas(o)) };
       editarPedido(o, novo);
       avisar(novaData ? `Pedido passou pra ${dataBr(hoje)} · ${brl(t.cobrado)}` : `Pedido alterado · ${brl(t.cobrado)}`, () => editarPedido({ ...o, ...novo }, antes));
       router.push("/admin/pedidos");
@@ -280,6 +286,19 @@ function NovoPedido({ original: o }: { original?: Pedido }) {
               </div>
             )}
             {dataInvalida && <p className="text-prejuizo">Encomenda é pra amanhã em diante.</p>}
+          </div>
+        )}
+
+        {ehEnc && separadas.length > 0 && (
+          <div className="flex flex-col gap-2">
+            <Rotulo>Produção de origem</Rotulo>
+            <Chips
+              rotulo="Produção de origem"
+              valor={origem}
+              onChange={setOrigem}
+              opcoes={[{ v: "", t: `Fim de semana${doFds ? ` · ${dataBr(doFds.producao.data).slice(0, 5)}` : ""}` }, ...separadas.map((p) => ({ v: p.id, t: `Encomenda · ${dataBr(p.data).slice(0, 5)}` }))]}
+            />
+            {prod && <p className="text-sm text-creme-3">Custo do kg: {brl(Math.round(prod.custoKg))}. Item já lançado mantém o custo da época.</p>}
           </div>
         )}
 
