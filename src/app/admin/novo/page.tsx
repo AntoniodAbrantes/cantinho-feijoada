@@ -6,7 +6,7 @@ import { calcPedido, custoPorcao, itemDoProduto } from "@/lib/calc";
 import { brl, dataBr, diaLocal, fimDeSemana, nomeDia, reais, somaDias } from "@/lib/format";
 import { producaoDoDia, taxasDoMomento } from "@/lib/pedido";
 import { useStore, type Edicao } from "@/lib/store";
-import { ehApp, ehSimples, type Canal, type Categoria, type Desconto, type FormaPagamento, type Pedido, type Produto } from "@/lib/types";
+import { ehApp, ehSimples, type Canal, type Categoria, type Desconto, type Entregador, type FormaPagamento, type Pedido, type Produto } from "@/lib/types";
 import { Botao, CANAL, Chips, Dinheiro, Esqueleto, Rotulo, Selo, cx } from "@/components/ui";
 import { Campo, Texto, Valor, estiloCampo } from "@/components/campos";
 import { IconFechar, IconMenos, IconSeta } from "@/components/icons";
@@ -82,6 +82,8 @@ function NovoPedido({ original: o }: { original?: Pedido }) {
   const [desconto, setDesconto] = useState<Desconto>(o?.desconto ?? semDesconto);
   const [taxaEntrega, setTaxaEntrega] = useState(o?.taxaEntrega ?? premissas.taxaEntrega.valor);
   const [custoEntrega, setCustoEntrega] = useState(o?.custoEntrega ?? premissas.custoEntrega.valor);
+  const [entregador, setEntregador] = useState<Entregador>(o?.entregador ?? "loja");
+  const [marketingApp, setMarketingApp] = useState(o?.marketingApp ?? 0);
   const [cliente, setCliente] = useState(o?.cliente ?? "");
   const [bairro, setBairro] = useState(o?.bairro ?? "");
   const [obs, setObs] = useState(o?.obs ?? "");
@@ -129,7 +131,7 @@ function NovoPedido({ original: o }: { original?: Pedido }) {
   const opcaoExtra = POTES_EXTRA.find((x) => x.v === extra.tipo)!;
   const custoExtra = o?.poteExtra?.tipo === extra.tipo ? o.poteExtra.custo : (embalagens.find((e) => e.id === opcaoExtra.embalagemId)?.custo ?? 0);
   const poteExtra = extra.qtd ? { tipo: extra.tipo, embalagemId: opcaoExtra.embalagemId, qtd: extra.qtd, custo: custoExtra } : null;
-  const pedido = { canal, itens: todos, desconto, taxaEntrega, custoEntrega, pagamento, taxas, semPote: !usouPote, poteExtra };
+  const pedido = { canal, itens: todos, desconto, taxaEntrega, custoEntrega, pagamento, taxas, semPote: !usouPote, poteExtra, entregador, marketingApp: ehApp(canal) ? marketingApp : 0 };
   const t = calcPedido(pedido);
   const nItens = todos.reduce((s, i) => s + i.qtd, 0);
 
@@ -147,6 +149,8 @@ function NovoPedido({ original: o }: { original?: Pedido }) {
     setPagamento(pagamentoPadrao(canal));
     setTaxaEntrega(premissas.taxaEntrega.valor);
     setCustoEntrega(premissas.custoEntrega.valor);
+    setEntregador("loja");
+    setMarketingApp(0);
     setCliente("");
     setBairro("");
     setObs("");
@@ -168,7 +172,7 @@ function NovoPedido({ original: o }: { original?: Pedido }) {
 
   const salvar = () => {
     if (o) {
-      const campos = (x: Edicao): Edicao => ({ itens: x.itens, desconto: x.desconto, taxaEntrega: x.taxaEntrega, custoEntrega: x.custoEntrega, pagamento: x.pagamento, taxas: x.taxas, cliente: x.cliente, bairro: x.bairro, obs: x.obs, semPote: !!x.semPote, telefone: x.telefone ?? "", poteExtra: x.poteExtra ?? null });
+      const campos = (x: Edicao): Edicao => ({ itens: x.itens, desconto: x.desconto, taxaEntrega: x.taxaEntrega, custoEntrega: x.custoEntrega, pagamento: x.pagamento, taxas: x.taxas, cliente: x.cliente, bairro: x.bairro, obs: x.obs, semPote: !!x.semPote, telefone: x.telefone ?? "", poteExtra: x.poteExtra ?? null, entregador: x.entregador ?? "loja", marketingApp: x.marketingApp ?? 0 });
       // Data nova: muda o fim de semana e a produção (custo de item novo), leva o horário da encomenda junto e zera o lembrete.
       const datas = (x: Pedido) => ({
         dia: x.dia, fimDeSemana: x.fimDeSemana, producaoId: x.producaoId, lembreteEm: x.lembreteEm ?? null, lembreteVistoEm: x.lembreteVistoEm ?? null,
@@ -355,6 +359,20 @@ function NovoPedido({ original: o }: { original?: Pedido }) {
           )}
         </div>
 
+        <div className="flex flex-col gap-2">
+          <Rotulo>Entregador</Rotulo>
+          <Chips rotulo="Entregador" valor={entregador} onChange={setEntregador} opcoes={[{ v: "loja", t: "Loja" }, { v: "parceiro", t: "Parceiro" }]} />
+          <Valor rotulo={entregador === "parceiro" ? "Pago ao parceiro" : "Custo da entrega"} valor={custoEntrega} onChange={setCustoEntrega} />
+          {entregador === "parceiro" && !custoEntrega && <p className="text-sm text-creme-3">Põe quanto o parceiro cobrou: entra no custo do pedido.</p>}
+        </div>
+
+        {ehApp(canal) && (
+          <div className="flex flex-col gap-1">
+            <Valor rotulo="Desconto/marketing da plataforma" valor={marketingApp} onChange={setMarketingApp} />
+            <p className="text-sm text-creme-3">O que o app desconta da loja neste pedido. Entra no custo, não é desconto do cliente.</p>
+          </div>
+        )}
+
         <section className="rounded-[var(--radius-card)] bg-brasa">
           <button onClick={() => setDetalhes(!detalhes)} aria-expanded={detalhes} className="flex min-h-14 w-full items-center gap-3 px-4 text-left">
             <span className="flex-1">
@@ -406,10 +424,7 @@ function NovoPedido({ original: o }: { original?: Pedido }) {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <Valor rotulo="Taxa de entrega" valor={taxaEntrega} onChange={setTaxaEntrega} />
-                <Valor rotulo="Custo da entrega" valor={custoEntrega} onChange={setCustoEntrega} />
-              </div>
+              <Valor rotulo="Taxa de entrega (cobrada do cliente)" valor={taxaEntrega} onChange={setTaxaEntrega} />
 
               {itens.length > 0 && (
                 <div className="flex flex-col gap-2">

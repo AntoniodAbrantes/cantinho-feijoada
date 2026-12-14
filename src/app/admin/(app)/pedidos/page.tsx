@@ -41,22 +41,24 @@ export default function Pedidos() {
   const sel = pedidos.find((p) => p.id === aberto);
   const encomendas = pedidos.filter((p) => p.dia > per.hoje && p.status !== "cancelado").sort((a, b) => a.dia.localeCompare(b.dia));
 
-  const exportar = () =>
-    baixarCsv(
-      `pedidos-${per.hoje}.csv`,
-      lista.map((p) => {
-        const t = calcPedido(p);
-        return {
-          data: dataBr(p.dia), hora: horaLocal(p.criadoEm), canal: CANAL[p.canal].nome, status: STATUS[p.status], cliente: p.cliente, bairro: p.bairro, itens: resumoItens(p),
-          bruto: reais(t.bruto), desconto: reais(t.desconto), motivo_desconto: p.desconto.motivo, liquido: reais(t.liquido), taxa_entrega: reais(p.taxaEntrega),
-          taxas_app: reais(t.taxasIfood), taxa_pagamento: reais(t.taxaPagamento), custo: reais(t.custo), lucro: reais(t.lucro), margem: pctFmt(t.margem, 1),
-          pagamento: PAGAMENTO[p.pagamento], status_pagamento: NOME_STATUS_PAGAMENTO[pagamentoDe(p).status], recebido: reais(pagamentoDe(p).pago),
-          usou_pote: p.semPote ? "Não" : "Sim", pote_a_mais: p.poteExtra?.qtd ? `${p.poteExtra.qtd}× ${p.poteExtra.tipo}` : "", whatsapp: p.telefone ?? "",
-          cupom: p.cupom ?? "", resgate_fidelidade: p.fidelidade ? "Sim" : "", premio_original: p.fidelidade?.premioNome ?? "", premio_escolhido: p.fidelidade?.escolhidoNome ?? "",
-          valor_troca: p.fidelidade ? reais(p.fidelidade.troca) : "", custo_premio: reais(p.itens.filter((i) => i.brinde).reduce((s, i) => s + i.qtd * i.custo, 0)), obs: p.obs,
-        };
-      }),
-    );
+  const exportar = () => {
+    const linhas = lista.map((p) => {
+      const t = calcPedido(p);
+      return {
+        data: dataBr(p.dia), hora: horaLocal(p.criadoEm), canal: CANAL[p.canal].nome, status: STATUS[p.status], cliente: p.cliente, bairro: p.bairro, itens: resumoItens(p),
+        bruto: reais(t.bruto), desconto: reais(t.desconto), motivo_desconto: p.desconto.motivo, liquido: reais(t.liquido), taxa_entrega: reais(p.taxaEntrega),
+        taxas_app: reais(t.taxasIfood), taxa_pagamento: reais(t.taxaPagamento), custo: reais(t.custo), lucro: reais(t.lucro), margem: pctFmt(t.margem, 1),
+        pagamento: PAGAMENTO[p.pagamento], status_pagamento: NOME_STATUS_PAGAMENTO[pagamentoDe(p).status], recebido: reais(pagamentoDe(p).pago),
+        entregador: p.entregador === "parceiro" ? "Parceiro" : "Loja", custo_entrega: reais(p.custoEntrega), pago_parceiro: reais(p.entregador === "parceiro" ? p.custoEntrega : 0), marketing_app: reais(p.marketingApp ?? 0),
+        usou_pote: p.semPote ? "Não" : "Sim", pote_a_mais: p.poteExtra?.qtd ? `${p.poteExtra.qtd}× ${p.poteExtra.tipo}` : "", whatsapp: p.telefone ?? "",
+        cupom: p.cupom ?? "", resgate_fidelidade: p.fidelidade ? "Sim" : "", premio_original: p.fidelidade?.premioNome ?? "", premio_escolhido: p.fidelidade?.escolhidoNome ?? "",
+        valor_troca: p.fidelidade ? reais(p.fidelidade.troca) : "", custo_premio: reais(p.itens.filter((i) => i.brinde).reduce((s, i) => s + i.qtd * i.custo, 0)), obs: p.obs,
+      };
+    });
+    // Última linha: total pago ao entregador parceiro nos pedidos que contam.
+    const parceiro = validos.reduce((s, p) => s + (p.entregador === "parceiro" ? p.custoEntrega : 0), 0);
+    baixarCsv(`pedidos-${per.hoje}.csv`, [...linhas, { data: "TOTAL", pago_parceiro: reais(parceiro) }]);
+  };
 
   return (
     <div className="flex flex-col gap-5">
@@ -168,7 +170,7 @@ function Cartao({ p, onAbrir }: { p: Pedido; onAbrir: () => void }) {
 }
 
 function Detalhe({ p, onFechar }: { p?: Pedido; onFechar: () => void }) {
-  const { mudarStatus, removerPedido, avisar } = useStore();
+  const { mudarStatus, removerPedido, avisar, lote } = useStore();
   const [confirmar, setConfirmar] = useState<"cancelar" | "apagar" | null>(null);
   if (!p) return <Folha aberta={false} onFechar={onFechar} titulo="Pedido">{null}</Folha>;
   const t = calcPedido(p);
@@ -205,6 +207,19 @@ function Detalhe({ p, onFechar }: { p?: Pedido; onFechar: () => void }) {
           </ul>
           {p.obs && <p className="rounded-[var(--radius-ctl)] bg-tisna p-3 text-creme-2">{p.obs}</p>}
           <SelosDoPedido p={p} />
+          <div className="flex flex-col gap-2">
+            <Chips
+              rotulo="Entregador"
+              valor={p.entregador ?? "loja"}
+              onChange={(entregador) => {
+                const antes = p.entregador ?? "loja";
+                lote([{ caminho: `pedidos/${p.id}`, dados: { entregador } }]);
+                avisar(entregador === "parceiro" ? "Entrega com parceiro." : "Entrega pela loja.", () => lote([{ caminho: `pedidos/${p.id}`, dados: { entregador: antes } }]));
+              }}
+              opcoes={[{ v: "loja", t: "Entregador da loja" }, { v: "parceiro", t: "Parceiro" }]}
+            />
+            {p.entregador === "parceiro" && <p className="text-sm text-creme-3">Pago ao parceiro: {brl(p.custoEntrega)}. Muda o valor em Editar pedido.</p>}
+          </div>
           <Previsao p={p} />
           {p.status !== "cancelado" && <Recebimentos key={`${p.id}-${!!p.pagamentos?.sinal}`} p={p} />}
           <Painel className="bg-carvao">
@@ -221,8 +236,9 @@ function Detalhe({ p, onFechar }: { p?: Pedido; onFechar: () => void }) {
                 <Dinheiro valor={-t.taxasIfood} />
               </Linha>
             )}
+            {t.marketing > 0 && <Linha rotulo="Desconto/marketing da plataforma"><Dinheiro valor={-t.marketing} /></Linha>}
             {t.taxaPagamento > 0 && <Linha rotulo="Taxa da maquininha" nota={bpFmt(p.taxas.pagamentoBp)}><Dinheiro valor={-t.taxaPagamento} /></Linha>}
-            <Linha rotulo="Custo" nota={t.potesExtra ? `itens + entrega + ${t.potesExtra} ${t.potesExtra === 1 ? "pote" : "potes"} a mais (${p.poteExtra!.tipo})` : "itens + entrega"}><Dinheiro valor={-t.custo} /></Linha>
+            <Linha rotulo="Custo" nota={`itens + entrega${p.entregador === "parceiro" ? " (parceiro)" : ""}${t.marketing ? " + marketing do app" : ""}${t.potesExtra ? ` + ${t.potesExtra} ${t.potesExtra === 1 ? "pote" : "potes"} a mais (${p.poteExtra!.tipo})` : ""}`}><Dinheiro valor={-t.custo} /></Linha>
             <Linha rotulo="Lucro" nota={`margem ${pctFmt(t.margem, 1)}`}><Dinheiro valor={t.lucro} sinal className="font-display text-xl" /></Linha>
           </Painel>
         </div>

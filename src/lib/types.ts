@@ -174,7 +174,12 @@ export interface PedidoBase {
   taxas: TaxasCongeladas;
   semPote?: boolean; // "Usou pote?" = Não: nenhum pote sai do estoque nem entra no custo
   poteExtra?: PoteExtra | null; // pote a mais, além da receita: entra no custo, não é cobrado
+  entregador?: Entregador; // ausente = "loja" (pedidos de antes do campo)
+  marketingApp?: number; // centavos: desconto/marketing que o iFood ou a 99 cobra da loja neste pedido; entra no custo
 }
+
+// Quem levou: a loja ou um entregador parceiro (pago à parte, no custo da entrega).
+export type Entregador = "loja" | "parceiro";
 
 // tipo = opção escolhida (ex.: "Arroz 500"); custo unitário congelado na hora do pedido.
 export interface PoteExtra {
@@ -348,6 +353,31 @@ export interface Apelido {
   id: string;
   nome: string; // nome que aparece na compra e na produção (ex.: "Linguiça calabresa Perdigão")
   categoria: CategoriaCompra;
+}
+
+// fechamentos/{aaaa-mm-dd}: conferência do dia com o que os apps e o caixa mostram.
+// O que o app mostra no painel dele (centavos). liquido null = calculado (bruto − marketing − taxas).
+export interface FechamentoApp {
+  pedidos: number;
+  bruto: number;
+  marketing: number;
+  taxas: number;
+  liquido: number | null;
+}
+// Recebido de verdade no dia, por forma de pagamento (centavos).
+export interface FechamentoDireto {
+  pix: number;
+  dinheiro: number;
+  debito: number;
+  credito: number;
+}
+export interface Fechamento {
+  id: string; // = dia
+  apps: Partial<Record<"ifood" | "food99", FechamentoApp>>;
+  diretos: Partial<Record<"site" | "whatsapp", FechamentoDireto>>;
+  fechado: boolean;
+  fechadoEm: number | null;
+  fechadoPor: string | null; // e-mail de quem fechou
 }
 
 export interface Cenario {

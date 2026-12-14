@@ -61,12 +61,13 @@ export function calcPedido(ped: PedidoBase) {
   const taxaPagamento = pct(cobrado, ped.taxas.pagamentoBp);
   const potesExtra = ped.poteExtra?.qtd ?? 0;
   const custoPotesExtra = potesExtra * (ped.poteExtra?.custo ?? 0);
-  const custo = ped.itens.reduce((s, i) => s + i.qtd * (i.custo - (ped.semPote ? (i.embalagem ?? 0) : 0)), 0) + ped.custoEntrega + custoPotesExtra;
+  const marketing = ped.marketingApp ?? 0; // marketing que o app desconta da loja: custo, não desconto do cliente
+  const custo = ped.itens.reduce((s, i) => s + i.qtd * (i.custo - (ped.semPote ? (i.embalagem ?? 0) : 0)), 0) + ped.custoEntrega + custoPotesExtra + marketing;
   const recebido = cobrado - taxasIfood - taxaPagamento;
   const lucro = recebido - custo;
   const maoDeObra = ped.itens.reduce((s, i) => s + i.qtd * i.maoDeObra, 0);
   const pesoG = ped.itens.reduce((s, i) => s + i.qtd * i.pesoG, 0);
-  return { bruto, desconto, liquido, cobrado, taxasIfood, taxaPagamento, custo, recebido, lucro, margem: cobrado ? lucro / cobrado : 0, maoDeObra, pesoG, potesExtra, custoPotesExtra };
+  return { bruto, desconto, liquido, cobrado, taxasIfood, taxaPagamento, custo, recebido, lucro, margem: cobrado ? lucro / cobrado : 0, maoDeObra, pesoG, potesExtra, custoPotesExtra, marketing };
 }
 export type Totais = ReturnType<typeof calcPedido>;
 

@@ -11,7 +11,7 @@ import { fb } from "./firebase";
 import { FIDELIDADE_PADRAO } from "./fidelidade";
 import { TEMPO_PADRAO } from "./tempo";
 import { premissas as premissasPadrao } from "@/data/seed";
-import { conta, type Apelido, type Cupom, type ClienteFidelidade, type ConfigFidelidade, type TempoEntrega, type Baixa, type ConfigEstoque, type Embalagem, type Loja, type Cenario, type Compra, type Pedido, type Premissas, type Producao, type Produto, type StatusPedido } from "./types";
+import { conta, type Apelido, type Cupom, type ClienteFidelidade, type ConfigFidelidade, type TempoEntrega, type Baixa, type ConfigEstoque, type Embalagem, type Fechamento, type Loja, type Cenario, type Compra, type Pedido, type Premissas, type Producao, type Produto, type StatusPedido } from "./types";
 
 // set faz merge; delete apaga. Tudo num lote só: atômico e funciona offline.
 export type Op = { caminho: string; dados?: object; apagar?: boolean };
@@ -21,7 +21,7 @@ export const novoId = (colecao: string) => doc(collection(fb().db, colecao)).id;
 export type Extra = Partial<Pick<Pedido, "taxaEntrega" | "motivoRecusa" | "previsaoEm">>;
 
 // O que dá pra mudar num pedido já lançado (data, canal, status e dados do site ficam).
-export type Edicao = Pick<Pedido, "itens" | "desconto" | "taxaEntrega" | "custoEntrega" | "pagamento" | "taxas" | "cliente" | "bairro" | "obs" | "semPote" | "telefone" | "poteExtra"> &
+export type Edicao = Pick<Pedido, "itens" | "desconto" | "taxaEntrega" | "custoEntrega" | "pagamento" | "taxas" | "cliente" | "bairro" | "obs" | "semPote" | "telefone" | "poteExtra" | "entregador" | "marketingApp"> &
   Partial<Pick<Pedido, "dia" | "fimDeSemana" | "producaoId" | "agendadoPara" | "lembreteEm" | "lembreteVistoEm">>; // data nova
 
 type Aviso = { id: number; texto: string; desfazer?: () => void; erro?: boolean };
@@ -40,6 +40,7 @@ interface Dados {
   estoque: ConfigEstoque | null; // null = estoque de potes ainda não começou
   fidelidade: ClienteFidelidade[]; // só quem teve ajuste manual de selo
   cupons: Cupom[];
+  fechamentos: Fechamento[]; // conferência de cada dia (fechamentos/{dia})
   cfgFidelidade: ConfigFidelidade;
   tempo: TempoEntrega;
 }
@@ -60,8 +61,8 @@ interface Store extends Omit<Dados, "premissas"> {
 }
 
 const Ctx = createContext<Store | null>(null);
-const vazio: Dados = { produtos: [], premissas: null, producoes: [], pedidos: [], compras: [], apelidos: [], cenarios: [], embalagens: [], baixas: [], estoque: null, fidelidade: [], cupons: [], cfgFidelidade: FIDELIDADE_PADRAO, tempo: TEMPO_PADRAO };
-const COLECOES = 14;
+const vazio: Dados = { produtos: [], premissas: null, producoes: [], pedidos: [], compras: [], apelidos: [], cenarios: [], embalagens: [], baixas: [], estoque: null, fidelidade: [], cupons: [], fechamentos: [], cfgFidelidade: FIDELIDADE_PADRAO, tempo: TEMPO_PADRAO };
+const COLECOES = 15;
 
 // Mexe no estoque das bebidas do pedido dentro do mesmo lote (atômico e funciona offline).
 function estoqueNoLote(b: WriteBatch, itens: Pedido["itens"], sinal: 1 | -1) {
@@ -144,6 +145,7 @@ export function StoreProvider({ usuario, children }: { usuario: User; children: 
       lista("cenarios", query(c("cenarios"), orderBy("ordem"))),
       lista("fidelidade", query(c("fidelidade"))),
       lista("cupons", query(c("cupons"))),
+      lista("fechamentos", query(c("fechamentos"))),
       ...(["cfgFidelidade", "tempo"] as const).map((k) =>
         onSnapshot(
           doc(db, "config", k === "tempo" ? "tempo" : "fidelidade"),

@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { brl, dataBr, kg, nomeDia, pctFmt } from "@/lib/format";
 import { porCanal, porProduto, porDia, resumo } from "@/lib/painel";
+import { ajusteApps, comAjuste } from "@/lib/fechamento";
 import { caixaVendas } from "@/lib/pagamento";
 import { abaixoDoMinimo, nomeCurto, potesUsados } from "@/lib/estoque";
 import { panela } from "@/lib/pedido";
@@ -13,12 +14,18 @@ import { IconSeta } from "@/components/icons";
 import { ControleTempo } from "@/components/tempo-admin";
 
 export default function PainelPage() {
-  const { pedidos, compras, premissas, carregando } = useStore();
+  const { pedidos, compras, premissas, fechamentos, carregando } = useStore();
   const per = usePeriodo();
   const { hoje, periodo } = per;
   const lista = pedidos.filter((p) => per.dentro(p.dia));
-  const r = resumo(lista);
-  const canais = porCanal(lista);
+  // Dia fechado com o painel do app: taxas e marketing reais no lugar dos estimados.
+  const aj = ajusteApps(pedidos, fechamentos, per.dentro);
+  const r = comAjuste(resumo(lista), { taxas: aj.ifood.taxas + aj.food99.taxas, marketing: aj.ifood.marketing + aj.food99.marketing });
+  const est = porCanal(lista);
+  const canais = { ...est, ifood: comAjuste(est.ifood, aj.ifood), food99: comAjuste(est.food99, aj.food99) };
+  // Conferido: todo dia com venda do app no período tem o fechamento com os números do app.
+  const conferido = (c: "ifood" | "food99") => est[c].pedidos > 0 && lista.filter((p) => p.canal === c).every((p) => aj[c].dias.has(p.dia));
+  const fechouHoje = fechamentos.some((f) => f.id === hoje && f.fechado);
   const usaEstimativa = !carregando && (premissas.rendimentoG.estimativa || (canais.ifood.pedidos > 0 && premissas.ifoodComissaoBp.estimativa) || (canais.food99.pedidos > 0 && premissas.food99TaxaBp.estimativa));
 
   return (
@@ -36,6 +43,11 @@ export default function PainelPage() {
       {!carregando && <ControleTempo />}
 
       <AlertaPotes />
+
+      <Link href="/admin/mais/fechamento" className="flex min-h-12 items-center justify-between gap-3 rounded-[var(--radius-ctl)] bg-brasa px-4 font-semibold active:bg-tisna lg:col-span-2">
+        <span className={fechouHoje ? "text-lucro" : "text-creme-2"}>{fechouHoje ? "Dia de hoje fechado" : "Fechar o dia"}</span>
+        <span className="text-milho">{fechouHoje ? "Ver" : "Conferir"}</span>
+      </Link>
 
       <div className="lg:col-span-2">
         <FiltroPeriodo p={per} />
@@ -72,7 +84,7 @@ export default function PainelPage() {
             )}
           </section>
 
-          <Canais canais={canais} />
+          <Canais canais={canais} conferido={conferido} />
           <Producao pedidos={pedidos} hoje={hoje} />
 
           <Painel>
@@ -92,9 +104,19 @@ export default function PainelPage() {
             <Linha rotulo="Taxa da maquininha">
               <Dinheiro valor={-r.taxaPagamento} />
             </Linha>
-            <Linha rotulo="Custo" nota="comida, embalagem, mão de obra e entrega">
+            <Linha rotulo="Custo" nota="comida, embalagem, mão de obra, entrega e marketing dos apps">
               <Dinheiro valor={-r.custo} />
             </Linha>
+            {r.parceiro > 0 && (
+              <Linha rotulo="Entregador parceiro" nota="já no custo">
+                <Dinheiro valor={-r.parceiro} />
+              </Linha>
+            )}
+            {r.marketing > 0 && (
+              <Linha rotulo="Marketing dos apps" nota="já no custo">
+                <Dinheiro valor={-r.marketing} />
+              </Linha>
+            )}
             {r.potesExtra > 0 && (
               <Linha rotulo="Potes a mais" nota={`${r.potesExtra} ${r.potesExtra === 1 ? "pote" : "potes"} no período, já no custo`}>
                 <Dinheiro valor={-r.custoPotesExtra} />
@@ -125,7 +147,7 @@ export default function PainelPage() {
   );
 }
 
-function Canais({ canais }: { canais: ReturnType<typeof porCanal> }) {
+function Canais({ canais, conferido }: { canais: ReturnType<typeof porCanal>; conferido: (c: "ifood" | "food99") => boolean }) {
   // 99Food e site só aparecem quando já venderam: no celular, muitas colunas apertam.
   const lista = CANAIS.filter((c) => (c !== "site" && c !== "food99") || canais[c].pedidos > 0);
   const total = lista.reduce((s, c) => s + canais[c].cobrado, 0) || 1;
@@ -142,6 +164,7 @@ function Canais({ canais }: { canais: ReturnType<typeof porCanal> }) {
           return (
             <div key={c} className={cx("flex min-w-0 flex-col gap-1", i > 0 && "pl-4", i < lista.length - 1 && "pr-4")}>
               <EtiquetaCanal canal={c} />
+              {(c === "ifood" || c === "food99") && conferido(c) && <span className="self-start rounded-full border border-lucro px-2 text-xs font-bold uppercase tracking-wider text-lucro">conferido</span>}
               <Dinheiro valor={x.cobrado} className={cx("font-display leading-tight", ["text-[28px]", "text-[22px]", "text-[18px]"][lista.length - 2])} />
               <span className="text-creme-2">
                 {x.pedidos} {x.pedidos === 1 ? "pedido" : "pedidos"}

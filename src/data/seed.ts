@@ -18,7 +18,7 @@ export const premissas: Premissas = {
   diasVendaMes: prem(13, "Sexta, sábado e domingo"),
   parteIfoodBp: prem(5000, "O resto é WhatsApp", true),
   taxaEntrega: prem(0, "Grátis até 4 km"),
-  custoEntrega: prem(300, "Gasolina e entregador", true),
+  custoEntrega: prem(0, "Entrega pela loja; com parceiro, o valor vai no pedido"),
   das: prem(8205, "Confirmar com contador", true),
   divulgacao: prem(0, ""),
   outrosFixos: prem(0, ""),
