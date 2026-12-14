@@ -10,7 +10,7 @@ export const metadata: Metadata = {
   metadataBase: new URL(SITE),
   title: "Cantinho da Feijoada · feijoada delivery em João Pessoa",
   description:
-    "Feijoada completa com oito carnes, arroz, couve e farofa, no delivery em João Pessoa. Sexta, sábado e domingo, no almoço. Peça pelo site e pague no Pix.",
+    "Feijoada completa com oito carnes, arroz, couve, farofa, abacaxi e torresmo, no delivery em João Pessoa. Sexta, sábado e domingo, no almoço. Peça pelo site e pague no Pix.",
   openGraph: {
     title: "Cantinho da Feijoada · feijoada delivery em João Pessoa",
     description: "Dessa vez, o Cantinho vai até você. Feijoada completa no delivery, sexta, sábado e domingo, no almoço.",

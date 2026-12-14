@@ -125,7 +125,7 @@ export default async function Site() {
         <section id="cardapio" className={`${secao} scroll-mt-4 py-14`}>
           <p className={`${rotulo} mb-2 text-milho`}>Cardápio</p>
           <h2 className="mb-3 font-display text-[52px] uppercase leading-[0.9]">Escolhe a sua</h2>
-          <p className="mb-8 text-xl text-creme-2">A completa vai com arroz, couve e farofa. A simples vem sem arroz e sem farofa.</p>
+          <p className="mb-8 text-xl text-creme-2">A completa vai com arroz, couve, farofa, abacaxi e torresmo. A simples vem sem arroz e sem farofa.</p>
           <Cardapio />
         </section>
 
@@ -156,7 +156,7 @@ export default async function Site() {
           <p className="text-[22px] text-creme-2">E bacon no tempero.</p>
           <div className="border-t border-linha pt-6">
             <p className={`${rotulo} mb-2 text-creme-3`}>Acompanha</p>
-            <p className="font-display text-[34px] uppercase leading-none">Arroz, couve e farofa</p>
+            <p className="font-display text-[34px] uppercase leading-none">Arroz, couve, farofa, abacaxi e torresmo</p>
           </div>
         </section>
 

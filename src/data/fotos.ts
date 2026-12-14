@@ -9,7 +9,7 @@ export const FOTOS: Record<"feijoada" | "potes" | "cantinho2012", string | null>
 // Acompanhamentos por tamanho (o resto do cardápio vem do cadastro de produtos).
 // shortcut: por id de produto; virar campo do produto se mudar de tamanho com frequência.
 export const ACOMPANHAMENTOS: Record<string, string> = {
-  "feijoada-individual": "arroz, couve e farofa",
-  "feijoada-2": "arroz, couve e farofa",
-  "feijoada-3": "arroz, couve e farofa",
+  "feijoada-individual": "arroz, couve, farofa, abacaxi e torresmo",
+  "feijoada-2": "arroz, couve, farofa, abacaxi e torresmo",
+  "feijoada-3": "arroz, couve, farofa, abacaxi e torresmo",
 };
