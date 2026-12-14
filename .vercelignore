@@ -6,3 +6,4 @@ service-account*.json
 *-debug.log
 node_modules
 .next
+SISTEMA.md
