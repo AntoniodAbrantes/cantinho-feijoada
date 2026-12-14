@@ -46,3 +46,6 @@ next-env.d.ts
 *-debug.log
 .firebase/
 service-account*.json
+
+# documentação local do sistema (gerada, não versionar)
+SISTEMA.md
