@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { cargaInicial, configEstoque, embalagens, receitas } from "@/data/estoque";
 import { comReceita, descPedido, nomeCurto, planoCarga } from "@/lib/estoque";
 import { fb } from "@/lib/firebase";
@@ -21,12 +21,13 @@ const listaPotes = (m: Record<string, number>) =>
 
 // Começa o estoque: compra de 11/11 menos os pedidos desde 13/11, conferido com a contagem do dono antes de salvar.
 export default function Inicio() {
-  const { pedidos, produtos, estoque, carregando, avisar } = useStore();
+  const { pedidos, produtos, estoque, carregando, avisar, carregarDesde, historico } = useStore();
   const router = useRouter();
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState("");
   const [confirmar, setConfirmar] = useState(false);
-  if (carregando) return <Esqueleto className="h-96" />;
+  useEffect(() => carregarDesde(configEstoque.desde), [carregarDesde]); // a carga conta os pedidos desde o começo do estoque
+  if (carregando || !historico.pronto) return <Esqueleto className="h-96" />;
 
   if (estoque)
     return (

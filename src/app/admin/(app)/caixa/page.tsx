@@ -1,6 +1,6 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { increment } from "firebase/firestore";
 import { lucroCanal } from "@/lib/calc";
 import { baixarCsv } from "@/lib/csv";
@@ -19,8 +19,9 @@ import { NOME_PAGAMENTO, PAGAMENTOS } from "@/lib/site";
 const NOME_CAT = Object.fromEntries(CATEGORIAS.map((c) => [c.v, c.t]));
 
 export default function Caixa() {
-  const { pedidos, compras, carregando } = useStore();
+  const { pedidos, compras, carregando, carregarDesde, historico } = useStore();
   const [aba, setAba] = useState<"compras" | "bebidas">("compras");
+  useEffect(() => carregarDesde(""), [carregarDesde]); // o saldo é desde o primeiro pedido
   if (carregando)
     return (
       <div className="flex flex-col gap-4" aria-busy aria-label="Carregando">
@@ -35,9 +36,13 @@ export default function Caixa() {
       <h1 className="font-display text-3xl uppercase">Caixa</h1>
       <section>
         <Rotulo>Saldo do caixa</Rotulo>
-        <Dinheiro valor={recebido - gasto} className={`font-display text-[56px] leading-none ${recebido < gasto ? "text-prejuizo" : "text-milho"}`} />
+        {historico.completo ? (
+          <Dinheiro valor={recebido - gasto} className={`font-display text-[56px] leading-none ${recebido < gasto ? "text-prejuizo" : "text-milho"}`} />
+        ) : (
+          <Esqueleto className="mt-1 h-14 w-60" />
+        )}
         <p className="mt-1 text-creme-2">
-          {brl(recebido)} recebidos nas vendas (já sem taxas) − {brl(gasto)} em compras
+          {historico.completo ? `${brl(recebido)} recebidos nas vendas (já sem taxas)` : "Somando as vendas desde o primeiro pedido…"} − {brl(gasto)} em compras
         </p>
         {aReceber > 0 && <p className="text-creme-3">Fora do saldo: {brl(aReceber)} a receber de encomendas.</p>}
       </section>

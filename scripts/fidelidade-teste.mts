@@ -2,7 +2,7 @@
 // Cada um tem 5 pedidos entregues (ou o caso pedido no teste). Rodar de novo apaga e recria os mesmos.
 import * as seed from "../src/data/seed";
 import { itemDoProduto, custoPorKg, custoProducao } from "../src/lib/calc";
-import { cartao, itemPremio } from "../src/lib/fidelidade";
+import { cartao, itemPremio, resumoDosPedidos } from "../src/lib/fidelidade";
 import { diaLocal, fimDeSemana } from "../src/lib/format";
 import { taxasDoMomento } from "../src/lib/pedido";
 import type { Pedido, StatusPedido } from "../src/lib/types";
@@ -49,8 +49,11 @@ for (const c of clientes) {
     const p = pedido(c.nome, c.tel, [["coca-lata", 1]]);
     feitos.push({ ...p, itens: [...p.itens, r.item], fidelidade: r.resgate });
   }
-  for (const p of feitos) b.set(db.collection("pedidos").doc(), p);
-  b.delete(db.doc(`fidelidade/${c.tel}`));
+  // Pedidos e o resumo do cartão (que o sistema e o site leem) juntos.
+  const refs = feitos.map(() => db.collection("pedidos").doc());
+  feitos.forEach((p, i) => b.set(refs[i], p));
+  const r = resumoDosPedidos(feitos.map((p, i) => ({ ...p, id: refs[i].id }))).get(c.tel);
+  b.set(db.doc(`fidelidade/${c.tel}`), r ? { selos: r.selos, nome: r.nome, bairro: r.bairro } : {});
 }
 await b.commit();
 

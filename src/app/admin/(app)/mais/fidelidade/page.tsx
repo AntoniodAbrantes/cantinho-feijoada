@@ -2,10 +2,10 @@
 import { useMemo, useState } from "react";
 import { arrayUnion } from "firebase/firestore";
 import { brl, dataBr, diaLocal, horaLocal } from "@/lib/format";
-import { cartao, nomePremio, normalizarTelefone, telefoneValido, type Cartao } from "@/lib/fidelidade";
+import { cartao, cartaoDoResumo, nomePremio, normalizarTelefone, telefoneValido, type Cartao } from "@/lib/fidelidade";
 import { mascaraTelefone } from "@/lib/site";
 import { useStore } from "@/lib/store";
-import { conta, ehApp, type ConfigFidelidade } from "@/lib/types";
+import { conta, type ConfigFidelidade } from "@/lib/types";
 import { Botao, Chips, Dinheiro, Esqueleto, Linha, Painel, Rotulo, Vazio, cx } from "@/components/ui";
 import { Campo, Interruptor, Texto, estiloCampo } from "@/components/campos";
 import { Folha } from "@/components/folha";
@@ -22,19 +22,14 @@ export default function Fidelidade() {
   const [aberto, setAberto] = useState<string | null>(null);
   const [busca, setBusca] = useState("");
 
-  // Um cliente por WhatsApp (apps ficam de fora), com o nome do pedido mais recente.
-  const clientes = useMemo(() => {
-    const m = new Map<string, typeof pedidos>();
-    for (const p of pedidos) {
-      if (!p.telefone || ehApp(p.canal)) continue;
-      const tel = normalizarTelefone(p.telefone);
-      m.set(tel, [...(m.get(tel) ?? []), p]);
-    }
-    for (const f of fidelidade) if (!m.has(f.id)) m.set(f.id, []);
-    return [...m.entries()]
-      .map(([tel, ps]): Cliente => ({ tel, nome: [...ps].sort((a, b) => b.criadoEm - a.criadoEm).find((p) => p.cliente)?.cliente ?? "", c: cartao(ps, fidelidade.find((f) => f.id === tel)?.ajustes ?? [], produtos, cfg) }))
-      .sort((a, b) => b.c.liberados - a.c.liberados || b.c.selos - a.c.selos || a.nome.localeCompare(b.nome));
-  }, [pedidos, fidelidade, produtos, cfg]);
+  // Um cliente por WhatsApp (apps ficam de fora), pelo resumo do cartão em fidelidade/{tel}.
+  const clientes = useMemo(
+    () =>
+      fidelidade
+        .map((f): Cliente => ({ tel: f.id, nome: f.nome ?? "", c: cartaoDoResumo(f.selos, f.ajustes ?? [], produtos, cfg) }))
+        .sort((a, b) => b.c.liberados - a.c.liberados || b.c.selos - a.c.selos || a.nome.localeCompare(b.nome)),
+    [fidelidade, produtos, cfg],
+  );
 
   if (carregando)
     return (

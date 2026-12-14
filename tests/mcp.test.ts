@@ -113,4 +113,12 @@ describe("MCP", () => {
     expect(r.erro).toBe(false);
     expect(r.dados).toMatchObject({ producao: "2026-11-11", custoTotal: 462.35 });
   });
+
+  it("clientes_fidelidade lê o resumo: nome e bairro, sem telefone", async () => {
+    const selos = Object.fromEntries(Array.from({ length: 5 }, (_, i) => [`p${i}`, { em: Date.parse("2026-12-10T12:00:00-03:00") + i, g: 400, s: "vale" }]));
+    await db.doc("fidelidade/83911112222").set({ selos, nome: "Cliente Teste", bairro: "Bairro Teste" });
+    const r = await chamar(LER, "clientes_fidelidade", {});
+    expect(r.dados.clientes).toEqual([{ nome: "Cliente Teste", bairro: "Bairro Teste", selos: 5, meta: 5, presentesLiberados: 1, premio: "Feijoada individual", aCaminho: 0, ultimoPedido: "2026-12-10" }]);
+    expect(r.texto).not.toMatch(/83911/);
+  });
 });

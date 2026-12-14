@@ -70,7 +70,7 @@ function Carregar() {
 }
 
 function NovoPedido({ original: o }: { original?: Pedido }) {
-  const { produtos, premissas, producoes, pedidos, embalagens, salvarPedido, removerPedido, editarPedido, avisar } = useStore();
+  const { produtos, premissas, producoes, pedidos, embalagens, fidelidade, salvarPedido, removerPedido, editarPedido, avisar } = useStore();
   const router = useRouter();
   const { caixa } = useAlarme();
   const [canal, setCanal] = useState<Canal>(o?.canal ?? "whatsapp");
@@ -172,8 +172,10 @@ function NovoPedido({ original: o }: { original?: Pedido }) {
     const d = v.replace(/\D/g, "").slice(0, 13);
     setTelefone(d);
     const n = normalizarTelefone(d);
-    const ultimo = telefoneValido(n) && !cliente ? pedidos.find((p) => p.telefone && normalizarTelefone(p.telefone) === n && p.cliente) : null;
-    if (ultimo) setCliente(ultimo.cliente);
+    if (!telefoneValido(n) || cliente) return;
+    // Pedido carregado (janela) ou, se for cliente antigo, o nome guardado no cartão de selos.
+    const nome = pedidos.find((p) => p.telefone && normalizarTelefone(p.telefone) === n && p.cliente)?.cliente ?? fidelidade.find((f) => f.id === n)?.nome;
+    if (nome) setCliente(nome);
   };
 
   const salvar = () => {

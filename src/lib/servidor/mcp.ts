@@ -6,7 +6,7 @@ import { adminDb } from "./admin";
 import { chaveConfere } from "./cozinha";
 import { limitarPorHora } from "./pedido";
 import { calcPedido } from "../calc";
-import { FIDELIDADE_PADRAO, cartao, normalizarTelefone } from "../fidelidade";
+import { FIDELIDADE_PADRAO, cartaoDoResumo } from "../fidelidade";
 import { diaLocal, fimDeSemana, horaLocal, somaDias } from "../format";
 import { CANAIS, NOME_CANAL, campoPreco, centavos, compraDuplicada, diaValido, intervalo, itensDaCompra, normalizar, paginar, reais } from "../mcp";
 import { premissasComPadrao } from "../meta";
@@ -15,7 +15,7 @@ import { pagamentoDe, ehEncomenda } from "../pagamento";
 import { porCanal, resumo } from "../painel";
 import { panela } from "../pedido";
 import { PRESETS, tempoValido } from "../tempo";
-import { ehApp, type AjusteSelo, type CategoriaCompra, type Compra, type ConfigFidelidade, type Embalagem, type ModoTempo, type Movimento, type Pedido, type Premissas, type Producao, type Produto, type TempoEntrega } from "../types";
+import { type CategoriaCompra, type ClienteFidelidade, type Compra, type ConfigFidelidade, type Embalagem, type ModoTempo, type Movimento, type Pedido, type Premissas, type Producao, type Produto, type TempoEntrega } from "../types";
 
 // Dois tokens: MCP_TOKEN só lê; MCP_TOKEN_ESCRITA lê e escreve. Os dois iguais não valem como escrita.
 export type Nivel = "leitura" | "escrita";
@@ -225,26 +225,19 @@ export function registrarFerramentas(server: McpServer, quem: Quem, nivel: Nivel
     },
     async () => {
       const db = adminDb();
-      const [pedidos, produtos, ajustes, cfgS] = await Promise.all([
-        db.collection("pedidos").where("telefone", ">", "").get().then(lista<Pedido>),
+      // Resumo do cartão por telefone (fidelidade/{tel}): nome e bairro vêm de lá, o telefone não sai.
+      const [clientes, produtos, cfgS] = await Promise.all([
+        db.collection("fidelidade").get().then(lista<ClienteFidelidade>),
         db.collection("produtos").get().then(lista<Produto>),
-        db.collection("fidelidade").get().then(lista<{ id: string; ajustes?: AjusteSelo[] }>),
         db.doc("config/fidelidade").get(),
       ]);
       const cfg = (cfgS.data() as ConfigFidelidade | undefined) ?? FIDELIDADE_PADRAO;
-      // Um cliente por WhatsApp (apps ficam de fora), com nome e bairro do pedido mais recente.
-      const porTel = new Map<string, Pedido[]>();
-      for (const p of pedidos) {
-        if (!p.telefone || ehApp(p.canal)) continue;
-        const tel = normalizarTelefone(p.telefone);
-        porTel.set(tel, [...(porTel.get(tel) ?? []), p]);
-      }
-      const clientes = [...porTel].map(([tel, ps]) => {
-        const recente = [...ps].sort((a, b) => b.criadoEm - a.criadoEm);
-        const c = cartao(ps, ajustes.find((a) => a.id === tel)?.ajustes ?? [], produtos, cfg);
-        return { nome: recente.find((p) => p.cliente)?.cliente ?? "(sem nome)", bairro: recente.find((p) => p.bairro)?.bairro ?? "", selos: c.selos, meta: c.meta, presentesLiberados: c.liberados, premio: c.premio?.nome ?? null, aCaminho: c.aCaminho, ultimoPedido: recente[0].dia };
+      const saida = clientes.map((f) => {
+        const c = cartaoDoResumo(f.selos, f.ajustes ?? [], produtos, cfg);
+        const ultimo = Math.max(0, ...Object.values(f.selos ?? {}).map((x) => x.em));
+        return { nome: f.nome || "(sem nome)", bairro: f.bairro ?? "", selos: c.selos, meta: c.meta, presentesLiberados: c.liberados, premio: c.premio?.nome ?? null, aCaminho: c.aCaminho, ultimoPedido: ultimo ? diaLocal(ultimo) : null };
       });
-      return json({ ativo: cfg.ativo, meta: cfg.meta, regra: cfg.regra, clientes: clientes.sort((a, b) => b.presentesLiberados - a.presentesLiberados || b.selos - a.selos) });
+      return json({ ativo: cfg.ativo, meta: cfg.meta, regra: cfg.regra, clientes: saida.sort((a, b) => b.presentesLiberados - a.presentesLiberados || b.selos - a.selos) });
     },
   );
 

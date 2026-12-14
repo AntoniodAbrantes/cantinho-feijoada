@@ -7,13 +7,13 @@ import { calcularEntrega, rotaOsrm, type Config, type Rota } from "./entrega";
 import { calcPedido, itemDoProduto } from "../calc";
 import { espelhoCozinha } from "../cozinha";
 import { descontoDoCupom, erroCupom, normalizarCupom, usosDoCupom } from "../cupom";
-import { FIDELIDADE_PADRAO, cartao, itemPremio, normalizarTelefone, tamanhoDoPedido } from "../fidelidade";
+import { FIDELIDADE_PADRAO, cartaoDoResumo, itemPremio, mudancasSelo, normalizarTelefone, tamanhoDoPedido } from "../fidelidade";
 import { diaLocal, fimDeSemana } from "../format";
 import { horariosAgenda, lojaAberta } from "../loja";
 import { panela, taxasDoMomento } from "../pedido";
 import type { Ponto } from "../entrega";
 import { cardapioSite, erroCarrinho, errosCliente, type Carrinho, type DadosCliente } from "../site";
-import type { AjusteSelo, ConfigFidelidade, Cupom, Loja, Pedido, Premissas, Producao, Produto } from "../types";
+import type { AjusteSelo, ConfigFidelidade, Cupom, Loja, Pedido, Premissas, Producao, Produto, SeloResumo } from "../types";
 
 // shortcut: limites propostos no plano, ainda a confirmar com o Antonio.
 export const LIMITE_TELEFONE_HORA = 3;
@@ -107,7 +107,7 @@ export async function criarPedido(itens: Carrinho, cliente: DadosCliente, ip: st
   const codigo = cliente.cupom;
 
   return db.runTransaction(async (t) => {
-    const [lojaS, premS, prodS, producoesS, pedidosS, telS, ipS, contS, fidS, cliS, doTelS] = await Promise.all([
+    const [lojaS, premS, prodS, producoesS, pedidosS, telS, ipS, contS, fidS, cliS] = await Promise.all([
       t.get(db.doc("config/loja")),
       t.get(db.doc("config/premissas")),
       t.get(db.collection("produtos")),
@@ -117,8 +117,7 @@ export async function criarPedido(itens: Carrinho, cliente: DadosCliente, ip: st
       t.get(limIp),
       t.get(contador),
       t.get(db.doc("config/fidelidade")),
-      t.get(db.doc(`fidelidade/${cliente.telefone}`)),
-      t.get(db.collection("pedidos").where("telefone", "==", cliente.telefone)),
+      t.get(db.doc(`fidelidade/${cliente.telefone}`)), // resumo do cartão: o histórico do número não é lido
     ]);
     // Cupom: o cadastro e os usos de todo mundo, lidos na transação (dois pedidos juntos não passam do limite).
     const [cupomS, usosS] = codigo ? await Promise.all([t.get(db.doc(`cupons/${codigo}`)), t.get(db.collection("pedidos").where("cupom", "==", codigo))]) : [null, null];
@@ -144,7 +143,7 @@ export async function criarPedido(itens: Carrinho, cliente: DadosCliente, ip: st
 
     // Selo do Cantinho: o presente só entra se o cartão (lido aqui, na transação) tiver prêmio liberado.
     const fid = (fidS.data() as ConfigFidelidade | undefined) ?? FIDELIDADE_PADRAO;
-    const card = cartao(lista<Pedido>(doTelS), (cliS.get("ajustes") as AjusteSelo[] | undefined) ?? [], produtos, fid);
+    const card = cartaoDoResumo(cliS.get("selos") as Record<string, SeloResumo> | undefined, (cliS.get("ajustes") as AjusteSelo[] | undefined) ?? [], produtos, fid);
     const brinde = cliente.premio ? fid.ativo && itemPremio(card, cliente.premio.escolhidoId, produtos, "site", pan?.custoKg ?? 0, prem) : null;
     if (cliente.premio && !brinde) throw new Recusa(409, "Esse presente não tá mais disponível. Volta um passo e confere.");
     // O presente também sai da panela: entra na conta do estoque como mais uma unidade.
@@ -157,7 +156,7 @@ export async function criarPedido(itens: Carrinho, cliente: DadosCliente, ip: st
       const c = cupomS?.exists ? ({ ...cupomS.data(), id: cupomS.id } as Cupom) : null;
       const usos = usosS!.docs.map((d) => d.data() as Pedido);
       const itensPagos = cardapio.reduce((s, i) => s + (itens[i.id] ?? 0) * i.preco, 0);
-      const e = erroCupom(c, { hoje: diaLocal(agora), itens: itensPagos, usos: usosDoCupom(usos, codigo), usosDoTelefone: usosDoCupom(lista<Pedido>(doTelS), codigo), comPresente: !!brinde });
+      const e = erroCupom(c, { hoje: diaLocal(agora), itens: itensPagos, usos: usosDoCupom(usos, codigo), usosDoTelefone: usosDoCupom(usos.filter((p) => p.telefone === cliente.telefone), codigo), comPresente: !!brinde });
       if (e) throw new Recusa(409, e);
       desconto = descontoDoCupom(c!);
     }
@@ -223,6 +222,8 @@ export async function criarPedido(itens: Carrinho, cliente: DadosCliente, ip: st
 
     t.create(ref, pedido);
     t.create(db.doc(`cozinha/${ref.id}`), espelhoCozinha(pedido));
+    for (const m of mudancasSelo(null, pedido))
+      t.set(db.doc(`fidelidade/${m.tel}`), { selos: { [ref.id]: m.selo }, ...(m.nome && { nome: m.nome, bairro: m.bairro ?? "" }) }, { merge: true });
     t.create(db.doc(`rastreio/${rastreio}`), publico);
     t.set(contador, { pedidos: numero }, { merge: true });
     t.set(limTel, { hora, n: usado(telS) + 1 });

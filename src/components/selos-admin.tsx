@@ -1,20 +1,21 @@
 "use client";
 import { useMemo } from "react";
 import { brl } from "@/lib/format";
-import { cartao, nomePremio, normalizarTelefone, telefoneValido } from "@/lib/fidelidade";
+import { cartaoDoResumo, nomePremio, normalizarTelefone, telefoneValido } from "@/lib/fidelidade";
 import { useStore } from "@/lib/store";
 import { ehApp, type Pedido, type Resgate } from "@/lib/types";
 import { CartaoSelos } from "./selos";
 
-// Cartão do cliente pelo WhatsApp, com os pedidos que já estão no sistema. null = sem número ou programa pausado.
+// Cartão do cliente pelo WhatsApp, pelo resumo em fidelidade/{tel} (não depende dos pedidos carregados).
+// null = sem número ou programa pausado.
 export function useCartao(telefone?: string) {
-  const { pedidos, fidelidade, produtos, cfgFidelidade } = useStore();
+  const { fidelidade, produtos, cfgFidelidade } = useStore();
   const tel = telefone ? normalizarTelefone(telefone) : "";
   return useMemo(() => {
     if (!cfgFidelidade.ativo || !telefoneValido(tel)) return null;
-    const dele = pedidos.filter((p) => p.telefone && normalizarTelefone(p.telefone) === tel);
-    return cartao(dele, fidelidade.find((f) => f.id === tel)?.ajustes ?? [], produtos, cfgFidelidade);
-  }, [tel, pedidos, fidelidade, produtos, cfgFidelidade]);
+    const f = fidelidade.find((x) => x.id === tel);
+    return cartaoDoResumo(f?.selos, f?.ajustes ?? [], produtos, cfgFidelidade);
+  }, [tel, fidelidade, produtos, cfgFidelidade]);
 }
 
 export const textoResgate = (r: Resgate) =>

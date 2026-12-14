@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { calcPedido } from "@/lib/calc";
 import { normalizarCupom, textoCupom, usosDoCupom } from "@/lib/cupom";
 import { brl, dataBr, diaLocal } from "@/lib/format";
@@ -13,7 +13,8 @@ import { Titulo } from "@/components/voltar";
 const novo = (): Cupom => ({ id: "", tipo: "pct", valor: 1000, ativo: true, umPorTelefone: true, criadoEm: 0 });
 
 export default function Cupons() {
-  const { cupons, pedidos, carregando } = useStore();
+  const { cupons, pedidos, carregando, carregarDesde } = useStore();
+  useEffect(() => carregarDesde(""), [carregarDesde]); // usos de cada cupom: todos os pedidos
   const [aberto, setAberto] = useState<Cupom | null>(null);
   if (carregando)
     return (

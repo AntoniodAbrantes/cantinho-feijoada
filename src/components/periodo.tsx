@@ -1,6 +1,7 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { diaLocal, fimDeSemana } from "@/lib/format";
+import { useStore } from "@/lib/store";
 import { Chips } from "./ui";
 
 export type Periodo = "hoje" | "fds" | "mes" | "livre";
@@ -15,12 +16,22 @@ export function usePeriodo(inicial: Periodo = "hoje") {
   const dentro = (dia: string) =>
     dia <= hoje &&
     (periodo === "hoje" ? dia === hoje : periodo === "fds" ? fimDeSemana(dia) === fimDeSemana(hoje) : periodo === "mes" ? dia.slice(0, 7) === hoje.slice(0, 7) : dia >= de && dia <= ate);
-  return { hoje, periodo, setPeriodo, de, setDe, ate, setAte, dentro };
+  // Período que começa antes da janela carregada: a store busca os pedidos que faltam.
+  const inicio = periodo === "hoje" ? hoje : periodo === "fds" ? fimDeSemana(hoje) : periodo === "mes" ? `${hoje.slice(0, 7)}-01` : de;
+  const { carregarDesde } = useStore();
+  useEffect(() => carregarDesde(inicio), [inicio, carregarDesde]);
+  return { hoje, periodo, setPeriodo, de, setDe, ate, setAte, dentro, inicio };
 }
 
 export function FiltroPeriodo({ p }: { p: ReturnType<typeof usePeriodo> }) {
+  const { historico } = useStore();
   return (
     <div className="flex flex-col gap-3">
+      {!historico.pronto && p.inicio < historico.desde && (
+        <p role="status" className="animate-brilho text-sm text-creme-3">
+          Buscando os pedidos mais antigos…
+        </p>
+      )}
       <Chips
         rotulo="Período"
         valor={p.periodo}

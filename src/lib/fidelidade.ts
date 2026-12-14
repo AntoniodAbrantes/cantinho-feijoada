@@ -1,7 +1,7 @@
 // Selo do Cantinho: contas puras (sem Firestore). Rodam no sistema, na consulta do site e na rota do pedido (que decide).
 // Os selos saem dos próprios pedidos: entregue conta, cancelado deixa de contar, resgate gasta `meta` selos.
 import { itemDoProduto } from "./calc";
-import { ehSimples, type AjusteSelo, type Canal, type ConfigFidelidade, type ItemPedido, type Pedido, type Premissas, type Produto, type Resgate } from "./types";
+import { ehSimples, type AjusteSelo, type Canal, type ConfigFidelidade, type ItemPedido, type Pedido, type Premissas, type Produto, type Resgate, type SeloResumo } from "./types";
 
 export const FIDELIDADE_PADRAO: ConfigFidelidade = { ativo: true, meta: 5, regra: "menor" };
 
@@ -85,4 +85,59 @@ export function fraseCartao(c: Pick<Cartao, "selos" | "meta" | "liberados" | "pr
   const falta = c.meta - c.selos;
   if (falta === 1) return `Tá quase, visse? Falta 1 selo pra sua ${premio} de presente!`;
   return `${falta <= 2 ? "Tá quase, visse? " : ""}Faltam ${NUM[falta] ?? falta} selos pra ganhar uma ${premio}!`;
+}
+
+// Resumo do cartão em fidelidade/{telefone}.selos: um registro por pedido que pesa no cartão, por id do pedido
+// (regravar é idempotente). A rota do pedido e a consulta de selos leem só esse documento, não o histórico.
+export function seloDoPedido(p: PedidoSelo): SeloResumo | null {
+  if (valeSelo(p)) return { em: p.criadoEm, g: tamanhoDoPedido(p), s: "vale" };
+  if (aCaminho(p)) return { em: p.criadoEm, g: tamanhoDoPedido(p), s: "caminho" };
+  if (resgatou(p)) return { em: p.criadoEm, g: 0, s: "resgate" };
+  return null;
+}
+
+// O mesmo cartão de cartao(), a partir do resumo.
+export function cartaoDoResumo(selos: Record<string, SeloResumo> | undefined, ajustes: AjusteSelo[], produtos: (Tamanho & Pick<Produto, "categoria">)[], cfg: ConfigFidelidade) {
+  const pedidos: PedidoSelo[] = Object.values(selos ?? {}).map((x) => ({
+    canal: "site",
+    criadoEm: x.em,
+    status: x.s === "caminho" ? "feito" : "entregue",
+    itens: x.s === "resgate" ? [] : [{ categoria: "feijoada", qtd: 1, pesoG: x.g } as ItemPedido],
+    ...(x.s === "resgate" && { fidelidade: {} as Resgate }),
+  }));
+  return cartao(pedidos, ajustes, produtos, cfg);
+}
+
+type PedidoTel = PedidoSelo & Pick<Pedido, "telefone" | "cliente" | "bairro">;
+const telDe = (p: PedidoTel | null) => {
+  const t = p?.telefone ? normalizarTelefone(p.telefone) : "";
+  return telefoneValido(t) ? t : "";
+};
+
+// O que gravar em fidelidade/{tel} quando um pedido muda (antes null = novo; depois null = apagado).
+// selo null = tirar o registro. Pedido que nunca pesou no cartão (apps, sem feijoada) não cria documento.
+export function mudancasSelo(antes: PedidoTel | null, depois: PedidoTel | null) {
+  const out: { tel: string; selo: SeloResumo | null; nome?: string; bairro?: string }[] = [];
+  const ta = telDe(antes);
+  const td = telDe(depois);
+  const sa = antes && seloDoPedido(antes);
+  const sd = depois && td ? seloDoPedido(depois) : null;
+  if (td && (sd || (ta === td && sa))) out.push({ tel: td, selo: sd, ...(sd && depois!.cliente && { nome: depois!.cliente, bairro: depois!.bairro }) });
+  if (ta && ta !== td && sa) out.push({ tel: ta, selo: null });
+  return out;
+}
+
+// Resumo de todos os telefones a partir dos pedidos (carga inicial e conferência). Nome e bairro do pedido mais recente.
+export function resumoDosPedidos(pedidos: (PedidoTel & { id: string })[]) {
+  const m = new Map<string, { selos: Record<string, SeloResumo>; nome: string; bairro: string; em: number }>();
+  for (const p of pedidos) {
+    const tel = telDe(p);
+    const selo = tel && seloDoPedido(p);
+    if (!tel || !selo) continue;
+    const x = m.get(tel) ?? { selos: {}, nome: "", bairro: "", em: -1 };
+    x.selos[p.id] = selo;
+    if (p.cliente && p.criadoEm > x.em) Object.assign(x, { nome: p.cliente, bairro: p.bairro ?? "", em: p.criadoEm });
+    m.set(tel, x);
+  }
+  return m;
 }

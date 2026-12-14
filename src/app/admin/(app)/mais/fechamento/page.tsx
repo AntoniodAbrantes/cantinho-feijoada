@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { calcPedido } from "@/lib/calc";
 import { fb } from "@/lib/firebase";
 import { brl, dataBr, diaLocal, horaLocal, nomeDia } from "@/lib/format";
@@ -27,10 +27,11 @@ export default function Pagina() {
 
 // ?dia=aaaa-mm-dd abre outro dia (o histórico leva pra cá); sem, hoje.
 function FecharDia() {
-  const { fechamentos, carregando } = useStore();
+  const { fechamentos, carregando, carregarDesde } = useStore();
   const router = useRouter();
   const hoje = diaLocal();
   const dia = useSearchParams().get("dia") ?? hoje;
+  useEffect(() => carregarDesde(dia), [dia, carregarDesde]);
   if (carregando) return <Esqueleto className="h-96" />;
   const salvo = fechamentos.find((f) => f.id === dia);
   return (

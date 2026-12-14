@@ -247,4 +247,32 @@ describe("App Check em produção", () => {
     expect((await db.doc(`rastreio/${j.rastreio}`).get()).get("avaliacao")).toEqual({ nota: 4 }); // o comentário fica só com o dono
     expect((await nota({ token: j.rastreio, nota: 1 })).status).toBe(409); // uma vez só
   });
+
+  it("selos: o pedido grava o resumo do cartão; o presente e a consulta leem só o resumo", async () => {
+    const tel = cliente.telefone;
+    // Cinco entregues de "para 2" no resumo, sem nenhum pedido antigo no banco: o histórico não é lido.
+    const selos = Object.fromEntries(Array.from({ length: 5 }, (_, i) => [`antigo${i}`, { em: i + 1, g: 750, s: "vale" }]));
+    await db.doc(`fidelidade/${tel}`).set({ selos, nome: "Maria Souza", bairro: "Cabo Branco" });
+
+    const { POST: consultar } = await import("@/app/api/fidelidade/route");
+    const c = await (await consultar(new Request("http://localhost/api/fidelidade", { method: "POST", headers: { "x-forwarded-for": "10.9.9.9" }, body: JSON.stringify({ telefone: tel }) }))).json();
+    expect(c).toMatchObject({ ativo: true, selos: 5, liberados: 1, premio: { id: "feijoada-2" } });
+
+    const r = await pedir({ itens: { "coca-lata": 1 }, cliente: { ...cliente, premio: { escolhidoId: "feijoada-2" } } });
+    expect(r.status).toBe(200);
+    const [p] = (await db.collection("pedidos").get()).docs;
+    expect(p.get("fidelidade")).toMatchObject({ premioId: "feijoada-2", troca: 0 });
+    const resumo = (await db.doc(`fidelidade/${tel}`).get()).data()!;
+    expect(resumo.selos[p.id]).toMatchObject({ s: "resgate" });
+    expect(Object.keys(resumo.selos)).toHaveLength(6);
+
+    // Cartão gasto: outro presente é recusado.
+    expect((await pedir({ itens: { "coca-lata": 1 }, cliente: { ...cliente, premio: { escolhidoId: "feijoada-2" } } })).status).toBe(409);
+  });
+
+  it("selos: pedido com feijoada entra no resumo como a caminho, com nome e bairro", async () => {
+    await pedir({ itens: { "feijoada-individual": 1 }, cliente: { ...cliente, telefone: "83955554444" } });
+    const [p] = (await db.collection("pedidos").get()).docs;
+    expect((await db.doc("fidelidade/83955554444").get()).data()).toEqual({ selos: { [p.id]: { em: p.get("criadoEm"), g: 400, s: "caminho" } }, nome: "Maria Souza", bairro: "Cabo Branco" });
+  });
 });

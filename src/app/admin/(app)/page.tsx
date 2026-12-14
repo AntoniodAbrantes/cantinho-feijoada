@@ -259,6 +259,7 @@ function AlertaPotes() {
 const porcoes = (n: number, curto: string) => (curto === "Individual" ? `${n} ${n === 1 ? "individual" : "individuais"}` : `${n} ${curto.toLowerCase()}`);
 
 function Caixa({ pedidos, compras }: { pedidos: Pedido[]; compras: { valor: number }[] }) {
+  const { historico } = useStore();
   const { entrou: recebido, aReceber, encomendas } = caixaVendas(pedidos);
   const gasto = compras.reduce((s, c) => s + c.valor, 0);
   const saldo = recebido - gasto;
@@ -266,11 +267,18 @@ function Caixa({ pedidos, compras }: { pedidos: Pedido[]; compras: { valor: numb
     <>
     <Link href="/admin/caixa" className="block rounded-[var(--radius-card)] border border-linha p-4 active:bg-brasa">
       <Rotulo>Saldo do caixa · desde o começo</Rotulo>
-      <Dinheiro valor={saldo} sinal className="mt-1 font-display text-[28px] leading-tight" />
-      <p className="text-creme-2">
-        {brl(recebido)} recebidos − {brl(gasto)} em compras
-      </p>
-      {saldo < 0 && <p className="mt-1 text-sm text-creme-3">Faltam {brl(-saldo)} pra pagar o que já saiu do bolso.</p>}
+      {/* O saldo precisa de todos os pedidos: aqui só aparece depois que o Caixa já carregou o histórico. */}
+      {historico.completo ? (
+        <>
+          <Dinheiro valor={saldo} sinal className="mt-1 font-display text-[28px] leading-tight" />
+          <p className="text-creme-2">
+            {brl(recebido)} recebidos − {brl(gasto)} em compras
+          </p>
+          {saldo < 0 && <p className="mt-1 text-sm text-creme-3">Faltam {brl(-saldo)} pra pagar o que já saiu do bolso.</p>}
+        </>
+      ) : (
+        <p className="mt-1 text-creme-2">Toca pra ver o saldo no Caixa.</p>
+      )}
     </Link>
     {aReceber > 0 && (
       <Link href="/admin/pedidos" className="block rounded-[var(--radius-card)] border border-linha p-4 active:bg-brasa">

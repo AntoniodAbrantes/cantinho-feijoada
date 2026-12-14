@@ -268,9 +268,18 @@ export interface AjusteSelo {
   qtd: number;
   motivo: string;
 }
+// Um pedido no cartão: "vale" (entregue, conta selo), "caminho" (conta quando entregar), "resgate" (gastou o cartão).
+export interface SeloResumo {
+  em: number; // criadoEm do pedido: ordem dos selos
+  g: number; // tamanho do pedido (maior feijoada paga), em gramas
+  s: "vale" | "caminho" | "resgate";
+}
 export interface ClienteFidelidade {
   id: string; // telefone normalizado
-  ajustes: AjusteSelo[];
+  ajustes?: AjusteSelo[]; // só quem teve ajuste manual
+  selos?: Record<string, SeloResumo>; // por id do pedido; mantido junto com cada mudança no pedido
+  nome?: string; // do pedido mais recente que mexeu no cartão
+  bairro?: string;
 }
 
 // config/tempo: tempo estimado de entrega que o site mostra. Histórico em tempoHistorico.

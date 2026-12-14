@@ -82,3 +82,40 @@ it("tempo de entrega: texto e aviso só quando tá puxado", () => {
   expect(avisoTempo({ modo: "normal", min: 40, max: 60, em: 0 })).toBeNull();
   expect(avisoTempo({ modo: "movimentado", min: 60, max: 80, em: 0 })).toBe("Hoje tá movimentado por aqui! Seu pedido chega em uns 60–80 min.");
 });
+
+describe("resumo do cartão por telefone", () => {
+  const tel = "83911112222";
+  const comTel = (p: Pedido, id: string) => ({ ...p, id, telefone: tel, cliente: "Cliente Teste", bairro: "Bairro" });
+
+  it("o cartão do resumo é igual ao dos pedidos (presente, troca, cancelado, a caminho, resgate)", async () => {
+    const pedidos = [
+      ...cinco([["feijoada-2", 1]]),
+      ped([["feijoada-3", 1]], "cancelado"),
+      ped([["feijoada-individual", 1]], "saiu"),
+      ped([["coca-lata", 1]]),
+      ped([["feijoada-individual", 1]], "entregue", "whatsapp", { fidelidade: { premioId: "x", premioNome: "x", escolhidoId: "x", escolhidoNome: "x", troca: 0 } }),
+      ...cinco([["feijoada-individual", 1]]),
+    ].map((p, i) => comTel(p, `p${i}`));
+    const { resumoDosPedidos, cartaoDoResumo } = await import("./fidelidade");
+    const r = resumoDosPedidos(pedidos).get(tel)!;
+    expect(r.nome).toBe("Cliente Teste");
+    expect(Object.keys(r.selos)).toHaveLength(12); // 10 entregues + a caminho + resgate (cancelado e só bebida ficam de fora)
+    for (const aj of [[], [{ qtd: 2 }], [{ qtd: -1 }]]) expect(cartaoDoResumo(r.selos, aj.map((a) => ({ ...a, em: 0, motivo: "" })), produtos, FIDELIDADE_PADRAO)).toEqual(c(pedidos, aj));
+  });
+
+  it("mudanças: entra, sai ao cancelar, muda de telefone, app e pedido sem feijoada não criam documento", async () => {
+    const { mudancasSelo } = await import("./fidelidade");
+    const p = comTel(ped([["feijoada-2", 1]], "feito"), "x");
+    expect(mudancasSelo(null, p)).toEqual([{ tel, selo: { em: p.criadoEm, g: 750, s: "caminho" }, nome: "Cliente Teste", bairro: "Bairro" }]);
+    expect(mudancasSelo(p, { ...p, status: "entregue" })[0].selo?.s).toBe("vale");
+    expect(mudancasSelo(p, { ...p, status: "cancelado" })).toEqual([{ tel, selo: null }]);
+    expect(mudancasSelo(p, null)).toEqual([{ tel, selo: null }]);
+    expect(mudancasSelo(p, { ...p, telefone: "83933334444" })).toEqual([
+      { tel: "83933334444", selo: { em: p.criadoEm, g: 750, s: "caminho" }, nome: "Cliente Teste", bairro: "Bairro" },
+      { tel, selo: null },
+    ]);
+    expect(mudancasSelo(null, { ...p, canal: "ifood" })).toEqual([]);
+    expect(mudancasSelo(null, comTel(ped([["coca-lata", 1]]), "y"))).toEqual([]);
+    expect(mudancasSelo(null, { ...p, telefone: "123" })).toEqual([]);
+  });
+});
