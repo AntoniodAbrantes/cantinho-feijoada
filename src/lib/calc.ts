@@ -27,15 +27,17 @@ export const custoFicha = (f: FichaTecnica) =>
   (f.rendimento > 0 ? Math.round((f.itens.reduce((s, i) => s + i.custo, 0) * f.porPorcao) / f.rendimento) : 0) + f.embalagem;
 
 export const taxasIfoodBp = (p: Premissas) => p.ifoodComissaoBp.valor + p.ifoodOnlineBp.valor;
+// Taxas do app sobre o preço: iFood (comissão + online) e 99Food (tudo numa taxa só). Venda direta não tem.
+export const taxasCanalBp = (canal: Canal, p: Premissas) => (canal === "ifood" ? taxasIfoodBp(p) : canal === "food99" ? p.food99TaxaBp.valor : 0);
 
 export function lucroCanal(preco: number, custo: number, canal: Canal, p: Premissas) {
-  const taxas = canal === "ifood" ? pct(preco, taxasIfoodBp(p)) : 0;
+  const taxas = pct(preco, taxasCanalBp(canal, p));
   const lucro = preco - taxas - custo;
   return { taxas, lucro, margem: preco ? lucro / preco : 0 };
 }
 
 export function precoMinimo(custo: number, canal: Canal, p: Premissas) {
-  const bp = (canal === "ifood" ? taxasIfoodBp(p) : 0) + p.margemDesejadaBp.valor;
+  const bp = taxasCanalBp(canal, p) + p.margemDesejadaBp.valor;
   return bp >= 10000 ? Infinity : Math.ceil(custo / (1 - bp / 10000));
 }
 
@@ -96,39 +98,49 @@ export function itemDoProduto(produto: Produto, canal: Canal, qtd: number, custo
   };
 }
 
+// Divisão das vendas da projeção (premissas em bp). Se não somar 100%, vale a proporção entre elas (a tela avisa).
+export function partesVendas(p: Premissas) {
+  const d = p.parteDiretoBp.valor, i = p.parteIfoodBp.valor, n = p.parte99Bp.valor;
+  const soma = d + i + n;
+  return { direto: soma ? d / soma : 1, ifood: soma ? i / soma : 0, food99: soma ? n / soma : 0, soma };
+}
+
 // Projeção do mês para um cenário de porções por dia (uma porção por pedido).
+// Site e WhatsApp usam o preço do WhatsApp; iFood e 99Food, o do iFood.
 export function projecao(porDia: Record<string, number>, produtos: Produto[], custoKg: number, p: Premissas) {
   const dias = p.diasVendaMes.valor;
-  const parteIfood = p.parteIfoodBp.valor / 10000;
-  let porcoesDia = 0, gDia = 0, fatWhatsapp = 0, fatIfood = 0, embalagens = 0;
+  const parte = partesVendas(p);
+  let porcoesDia = 0, gDia = 0, fatDireto = 0, fatIfood = 0, fat99 = 0, embalagens = 0;
   for (const prod of produtos) {
     const n = porDia[prod.id] ?? 0;
     if (!n) continue;
     const mes = n * dias;
     porcoesDia += n;
     gDia += n * prod.pesoFeijoadaG;
-    fatWhatsapp += Math.round(mes * (1 - parteIfood) * prod.precoWhatsapp);
-    fatIfood += Math.round(mes * parteIfood * prod.precoIfood);
+    fatDireto += Math.round(mes * parte.direto * prod.precoWhatsapp);
+    fatIfood += Math.round(mes * parte.ifood * prod.precoIfood);
+    fat99 += Math.round(mes * parte.food99 * prod.precoIfood);
     embalagens += mes * prod.embalagem;
   }
   const gMes = gDia * dias;
   const pedidos = porcoesDia * dias;
-  const faturamento = fatWhatsapp + fatIfood;
+  const faturamento = fatDireto + fatIfood + fat99;
   const ingredientes = Math.round((gMes * custoKg) / 1000);
   const maoDeObra = Math.round((gMes * p.maoDeObraKg.valor) / 1000);
   const taxasIfood = pct(fatIfood, taxasIfoodBp(p));
+  const taxas99 = pct(fat99, p.food99TaxaBp.valor);
   const mensalidade = mensalidadeIfood(fatIfood, p);
   const entregasRecebidas = pedidos * p.taxaEntrega.valor;
   const custoEntregas = pedidos * p.custoEntrega.valor;
   const fixos = p.das.valor + p.divulgacao.valor + p.outrosFixos.valor + mensalidade;
   const receita = faturamento + entregasRecebidas;
-  const variaveis = ingredientes + embalagens + maoDeObra + taxasIfood + custoEntregas;
+  const variaveis = ingredientes + embalagens + maoDeObra + taxasIfood + taxas99 + custoEntregas;
   const lucro = receita - variaveis - fixos;
   const lucroPorPedido = pedidos ? (receita - variaveis) / pedidos : 0;
   const pedidosEmpate = lucroPorPedido > 0 ? Math.ceil(fixos / lucroPorPedido) : Infinity;
   return {
     porcoesDia, gDia, gMes, producoes: p.rendimentoG.valor ? gMes / p.rendimentoG.valor : 0, pedidos,
-    fatWhatsapp, fatIfood, faturamento, ingredientes, embalagens, maoDeObra, taxasIfood, mensalidade,
+    fatDireto, fatIfood, fat99, faturamento, ingredientes, embalagens, maoDeObra, taxasIfood, taxas99, mensalidade,
     entregasRecebidas, custoEntregas, das: p.das.valor, divulgacao: p.divulgacao.valor, outrosFixos: p.outrosFixos.valor,
     receita, lucro, margem: receita ? lucro / receita : 0, familia: lucro + maoDeObra,
     receita12: receita * 12, cabeMei: receita * 12 <= p.limiteMei.valor,

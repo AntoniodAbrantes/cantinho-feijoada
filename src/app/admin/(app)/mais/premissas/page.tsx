@@ -1,4 +1,5 @@
 "use client";
+import { partesVendas } from "@/lib/calc";
 import { useEffect, useState } from "react";
 import { collection, limit, onSnapshot, orderBy, query } from "firebase/firestore";
 import { fb } from "@/lib/firebase";
@@ -81,6 +82,9 @@ export default function PremissasPage() {
               );
             })}
           </ul>
+          {g.itens.some((i) => i.chave === "parteDiretoBp") && partesVendas(premissas).soma !== 10000 && (
+            <p role="alert" className="text-sm font-semibold text-prejuizo">Somam {mostrar("pct", partesVendas(premissas).soma)}: ajusta pra dar 100%.</p>
+          )}
         </section>
       ))}
 

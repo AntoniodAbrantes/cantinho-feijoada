@@ -108,7 +108,9 @@ export interface Premissas {
   ifoodLimiteMensalidade: Premissa;
   food99TaxaBp: Premissa; // tudo que o 99Food desconta, numa taxa só
   diasVendaMes: Premissa;
+  parteDiretoBp: Premissa; // projeção: divisão das vendas entre Site/WhatsApp, iFood e 99Food (soma 100%)
   parteIfoodBp: Premissa;
+  parte99Bp: Premissa;
   taxaEntrega: Premissa;
   custoEntrega: Premissa;
   das: Premissa;

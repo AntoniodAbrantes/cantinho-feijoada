@@ -22,12 +22,19 @@ export const PREMISSAS: { grupo: string; itens: { chave: keyof Premissas; rotulo
       { chave: "ifoodBaseComissao", rotulo: "Comissão incide sobre", tipo: "base" },
       { chave: "ifoodMensalidade", rotulo: "Mensalidade", tipo: "dinheiro" },
       { chave: "ifoodLimiteMensalidade", rotulo: "Vendas a partir das quais tem mensalidade", tipo: "dinheiro" },
-      { chave: "parteIfoodBp", rotulo: "Parte das vendas pelo iFood (projeção)", tipo: "pct" },
     ],
   },
   {
     grupo: "99Food",
     itens: [{ chave: "food99TaxaBp", rotulo: "Taxas (comissão e pagamento)", tipo: "pct" }],
+  },
+  {
+    grupo: "Divisão das vendas (projeção, soma 100%)",
+    itens: [
+      { chave: "parteDiretoBp", rotulo: "Site e WhatsApp", tipo: "pct" },
+      { chave: "parteIfoodBp", rotulo: "iFood", tipo: "pct" },
+      { chave: "parte99Bp", rotulo: "99Food", tipo: "pct" },
+    ],
   },
   {
     grupo: "Vendas e entrega",

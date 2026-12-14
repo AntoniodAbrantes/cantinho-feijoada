@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
-import { mensalidadeIfood, projecao } from "@/lib/calc";
+import Link from "next/link";
+import { mensalidadeIfood, partesVendas, projecao } from "@/lib/calc";
 import { brl, diaLocal, kg, pctFmt } from "@/lib/format";
 import { resumo, porCanal } from "@/lib/painel";
 import { producaoDoDia } from "@/lib/pedido";
@@ -21,7 +22,8 @@ export default function Projecao() {
   const proj = Object.fromEntries(cenarios.map((c) => [c.id, projecao(c.porDia, produtos, custoKg, premissas)]));
   const cen = cenarios.find((c) => c.id === sel);
   const x = cen ? proj[cen.id] : null;
-  const estimado = premissas.parteIfoodBp.estimativa || premissas.rendimentoG.estimativa || premissas.ifoodComissaoBp.estimativa;
+  const parte = partesVendas(premissas);
+  const estimado = premissas.parteDiretoBp.estimativa || premissas.parteIfoodBp.estimativa || premissas.parte99Bp.estimativa || premissas.rendimentoG.estimativa || premissas.ifoodComissaoBp.estimativa;
 
   const mudar = (c: Cenario, id: string, d: number) => lote([{ caminho: `cenarios/${c.id}`, dados: { porDia: { ...c.porDia, [id]: Math.max(0, (c.porDia[id] ?? 0) + d) } } }]);
 
@@ -82,14 +84,21 @@ export default function Projecao() {
 
           <Painel>
             <Rotulo className="mb-1">Entra</Rotulo>
-            <Linha rotulo="Vendas no WhatsApp"><span className="text-zap">{brl(x.fatWhatsapp)}</span></Linha>
-            <Linha rotulo="Vendas no iFood" nota={`${pctFmt(premissas.parteIfoodBp.valor / 10000)} das vendas`}><span className="text-ifood">{brl(x.fatIfood)}</span></Linha>
+            {parte.soma !== 10000 && (
+              <Link href="/admin/mais/premissas" className="mb-2 block text-sm font-semibold text-prejuizo underline underline-offset-4">
+                A divisão das vendas soma {pctFmt(parte.soma / 10000)}, não 100%. A conta usa a proporção; acerta em Premissas.
+              </Link>
+            )}
+            <Linha rotulo="Vendas no Site e WhatsApp" nota={`${pctFmt(parte.direto)} das vendas`}><span className="text-zap">{brl(x.fatDireto)}</span></Linha>
+            <Linha rotulo="Vendas no iFood" nota={`${pctFmt(parte.ifood)} das vendas`}><span className="text-ifood">{brl(x.fatIfood)}</span></Linha>
+            <Linha rotulo="Vendas na 99Food" nota={`${pctFmt(parte.food99)} das vendas`}><span className="text-food99">{brl(x.fat99)}</span></Linha>
             <Linha rotulo="Taxas de entrega recebidas">{brl(x.entregasRecebidas)}</Linha>
             <Rotulo className="mb-1 mt-4">Sai</Rotulo>
             <Linha rotulo="Ingredientes">{brl(x.ingredientes)}</Linha>
             <Linha rotulo="Embalagens">{brl(x.embalagens)}</Linha>
             <Linha rotulo="Mão de obra">{brl(x.maoDeObra)}</Linha>
             <Linha rotulo="Comissão e pagamento do iFood">{brl(x.taxasIfood)}</Linha>
+            <Linha rotulo="Taxas da 99Food">{brl(x.taxas99)}</Linha>
             <Linha rotulo="Mensalidade do iFood" nota={x.mensalidade ? "passou do limite" : "abaixo do limite"}>{brl(x.mensalidade)}</Linha>
             <Linha rotulo="Custo das entregas">{brl(x.custoEntregas)}</Linha>
             <Linha rotulo="DAS do MEI">{brl(x.das)}</Linha>

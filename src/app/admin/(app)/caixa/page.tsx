@@ -216,8 +216,9 @@ function Bebidas() {
   const [aberta, setAberta] = useState<Produto | null>(null);
   const bebidas = produtos.filter((p) => p.categoria === "bebida");
   const custoEstoque = bebidas.reduce((s, b) => s + (b.estoque ?? 0) * b.custo, 0);
-  const seVender = (canal: "whatsapp" | "ifood") =>
-    bebidas.reduce((s, b) => s + (b.estoque ?? 0) * lucroCanal(canal === "ifood" ? b.precoIfood : b.precoWhatsapp, b.custo, canal, premissas).lucro, 0);
+  // 99Food vende pelo preço do iFood.
+  const precoNo = (b: Produto, canal: "whatsapp" | "ifood" | "food99") => (canal === "whatsapp" ? b.precoWhatsapp : b.precoIfood);
+  const seVender = (canal: "whatsapp" | "ifood" | "food99") => bebidas.reduce((s, b) => s + (b.estoque ?? 0) * lucroCanal(precoNo(b, canal), b.custo, canal, premissas).lucro, 0);
 
   return (
     <>
@@ -225,7 +226,7 @@ function Bebidas() {
         <Rotulo>Estoque parado</Rotulo>
         <p className="font-display text-3xl">{brl(custoEstoque)}</p>
         <p className="text-creme-2">
-          Vendendo tudo dá <span className="text-zap">{brl(seVender("whatsapp"))}</span> de lucro no WhatsApp ou <span className="text-ifood">{brl(seVender("ifood"))}</span> no iFood.
+          Vendendo tudo dá <span className="text-zap">{brl(seVender("whatsapp"))}</span> de lucro no WhatsApp ou <span className="text-ifood">{brl(seVender("ifood"))}</span> no iFood ou <span className="text-food99">{brl(seVender("food99"))}</span> na 99Food.
         </p>
       </Painel>
       <ul className="flex flex-col gap-3">
@@ -244,13 +245,13 @@ function Bebidas() {
                   <span className="text-sm text-creme-3">no estoque</span>
                 </p>
               </div>
-              <div className="grid grid-cols-2 gap-3 border-t border-linha pt-3">
-                {(["whatsapp", "ifood"] as const).map((k) => {
-                  const preco = k === "ifood" ? b.precoIfood : b.precoWhatsapp;
+              <div className="grid grid-cols-3 gap-3 border-t border-linha pt-3">
+                {(["whatsapp", "ifood", "food99"] as const).map((k) => {
+                  const preco = precoNo(b, k);
                   const r = lucroCanal(preco, b.custo, k, premissas);
                   return (
-                    <div key={k}>
-                      <EtiquetaCanal canal={k} />
+                    <div key={k} className="min-w-0">
+                      <EtiquetaCanal canal={k} curta />
                       <p className="num">{brl(preco)}</p>
                       <p className="text-sm text-creme-2">
                         lucro <Dinheiro valor={r.lucro} sinal /> · {pctFmt(r.margem)}

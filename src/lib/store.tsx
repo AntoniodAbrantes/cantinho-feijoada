@@ -64,6 +64,13 @@ const Ctx = createContext<Store | null>(null);
 const vazio: Dados = { produtos: [], premissas: null, producoes: [], pedidos: [], compras: [], apelidos: [], cenarios: [], embalagens: [], baixas: [], estoque: null, fidelidade: [], cupons: [], fechamentos: [], cfgFidelidade: FIDELIDADE_PADRAO, tempo: TEMPO_PADRAO };
 const COLECOES = 15;
 
+// Premissa nova que o banco ainda não tem vem do seed. A parte de Site/WhatsApp (antes era "o resto") fecha os 100%.
+function comPadrao(salvas: Premissas): Premissas {
+  const p = { ...premissasPadrao, ...salvas };
+  if (!salvas.parteDiretoBp) p.parteDiretoBp = { valor: Math.max(0, 10000 - p.parteIfoodBp.valor - p.parte99Bp.valor), origem: "O resto das vendas", estimativa: true };
+  return p;
+}
+
 // Mexe no estoque das bebidas do pedido dentro do mesmo lote (atômico e funciona offline).
 function estoqueNoLote(b: WriteBatch, itens: Pedido["itens"], sinal: 1 | -1) {
   for (const [id, q] of Object.entries(baixaEstoque(itens))) b.update(doc(fb().db, "produtos", id), { estoque: increment(sinal * q) });
@@ -167,7 +174,7 @@ export function StoreProvider({ usuario, children }: { usuario: User; children: 
       onSnapshot(
         doc(db, "config", "premissas"),
         (s) => {
-          setDados((d) => ({ ...d, premissas: s.exists() ? { ...premissasPadrao, ...(s.data() as Premissas) } : null }));
+          setDados((d) => ({ ...d, premissas: s.exists() ? comPadrao(s.data() as Premissas) : null }));
           pronto("premissas");
         },
         falhou,

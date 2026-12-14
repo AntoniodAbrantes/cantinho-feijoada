@@ -7,7 +7,7 @@ import { producaoDoDia } from "@/lib/pedido";
 import { opsProduto } from "@/lib/produto";
 import { useStore } from "@/lib/store";
 import type { Premissas, Produto } from "@/lib/types";
-import { Botao, CANAL, Dinheiro, Esqueleto, Estimativa, EtiquetaCanal, Painel, Rotulo, Vazio, cx } from "@/components/ui";
+import { Botao, Dinheiro, Esqueleto, Estimativa, EtiquetaCanal, Painel, Rotulo, Vazio, cx } from "@/components/ui";
 import { Valor } from "@/components/campos";
 import { Titulo } from "@/components/voltar";
 
@@ -44,7 +44,9 @@ function Tamanho({ p, custoKg, premissas }: { p: Produto; custoKg: number; premi
   const [sim, setSim] = useState({ whatsapp: p.precoWhatsapp, ifood: p.precoIfood });
   const c = custoPorcao(p, custoKg, premissas.maoDeObraKg.valor);
   const mudou = sim.whatsapp !== p.precoWhatsapp || sim.ifood !== p.precoIfood;
-  const canais = (["whatsapp", "ifood"] as const).filter((k) => (k === "ifood" ? p.ativoIfood : p.ativoWhatsapp));
+  // 99Food usa o preço do iFood: aparece junto, sem campo próprio.
+  const canais = (["whatsapp", "ifood", "food99"] as const).filter((k) => (k === "whatsapp" ? p.ativoWhatsapp : p.ativoIfood));
+  const n = canais.length;
 
   const salvar = () => {
     lote(opsProduto(p, { ...p, precoWhatsapp: sim.whatsapp, precoIfood: sim.ifood }));
@@ -64,18 +66,22 @@ function Tamanho({ p, custoKg, premissas }: { p: Produto; custoKg: number; premi
           </span>
         )}
       </div>
-      <div className={cx("grid gap-4", canais.length === 2 && "grid-cols-2 divide-x divide-linha")}>
+      {/* Preços numa linha só: a 99Food usa o do iFood, então são dois campos pra três canais. */}
+      <div className={cx("grid gap-3", p.ativoWhatsapp && p.ativoIfood && "grid-cols-2")}>
+        {p.ativoWhatsapp && <Valor rotulo="Preço WhatsApp e site" valor={sim.whatsapp} onChange={(whatsapp) => setSim({ ...sim, whatsapp })} />}
+        {p.ativoIfood && <Valor rotulo="Preço iFood e 99" valor={sim.ifood} onChange={(ifood) => setSim({ ...sim, ifood })} />}
+      </div>
+      <div className={cx("grid gap-4", n > 1 && "divide-x divide-linha", n === 2 && "grid-cols-2", n === 3 && "grid-cols-3 gap-3")}>
         {canais.map((k, i) => {
-          const preco = sim[k];
+          const preco = k === "food99" ? sim.ifood : sim[k];
           const r = lucroCanal(preco, c.total, k, premissas);
           const min = precoMinimo(c.total, k, premissas);
           return (
-            <div key={k} className={cx("flex flex-col gap-2", canais.length === 2 && (i ? "pl-4" : "pr-4"))}>
-              <EtiquetaCanal canal={k} />
-              <Valor rotulo={`Preço ${CANAL[k].nome}`} valor={preco} onChange={(v) => setSim({ ...sim, [k]: v })} className="[&>label]:sr-only" />
-              {k === "ifood" && <Item rotulo="Taxas">{brl(r.taxas)}</Item>}
+            <div key={k} className={cx("flex min-w-0 flex-col gap-2", n > 1 && i > 0 && (n === 3 ? "pl-3" : "pl-4"), n > 1 && i < n - 1 && (n === 3 ? "pr-3" : "pr-4"))}>
+              <EtiquetaCanal canal={k} curta={n === 3} />
+              {k !== "whatsapp" && <Item rotulo="Taxas">{brl(r.taxas)}</Item>}
               <Item rotulo="Lucro">
-                <Dinheiro valor={r.lucro} sinal className="font-display text-2xl" />
+                <Dinheiro valor={r.lucro} sinal className={cx("font-display", n === 3 ? "text-xl" : "text-2xl")} />
               </Item>
               <Item rotulo="Margem">{pctFmt(r.margem, 1)}</Item>
               <Item rotulo="Fica com a família">{brl(r.lucro + c.maoDeObra)}</Item>

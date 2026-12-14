@@ -37,6 +37,23 @@ describe("custo e preço", () => {
   it("preço mínimo por canal", () => {
     expect(precoMinimo(1677, "whatsapp", p)).toBe(2097); // 1677 / 0,80
     expect(precoMinimo(1677, "ifood", p)).toBe(2588); // 1677 / 0,648
+    expect(precoMinimo(1677, "food99", p)).toBe(3443); // 1677 / (1 − 0,3129 − 0,20)
+  });
+
+  it("99Food: taxa única sobre o preço do iFood", () => {
+    const r = lucroCanal(4490, 1677, "food99", p);
+    expect(r.taxas).toBe(1405); // 31,29% de 44,90
+    expect(r.lucro).toBe(4490 - 1405 - 1677);
+    expect(lucroCanal(4490, 1677, "site", p).taxas).toBe(0);
+  });
+
+  it("projeção com 99Food: parte e taxa próprias; partes fora de 100% valem na proporção", () => {
+    const prem = { ...p, parteDiretoBp: { ...p.parteDiretoBp, valor: 4000 }, parteIfoodBp: { ...p.parteIfoodBp, valor: 4000 }, parte99Bp: { ...p.parte99Bp, valor: 2000 } };
+    const x = projecao({ "feijoada-individual": 10 }, produtos, custoKg, prem);
+    expect(x.fat99).toBe(Math.round(130 * 0.2 * 4490));
+    expect(x.taxas99).toBe(Math.round((x.fat99 * 3129) / 10000));
+    const dobro = projecao({ "feijoada-individual": 10 }, produtos, custoKg, { ...prem, parteDiretoBp: { ...prem.parteDiretoBp, valor: 8000 }, parteIfoodBp: { ...prem.parteIfoodBp, valor: 8000 }, parte99Bp: { ...prem.parte99Bp, valor: 4000 } });
+    expect(dobro.faturamento).toBe(x.faturamento);
   });
 
   it("mensalidade do iFood só acima do limite", () => {
@@ -146,16 +163,17 @@ describe("projeção", () => {
     expect(inicio.producoes).toBeCloseTo((4050 * 13) / 24000);
   });
 
-  it("faturamento dividido pela parte do iFood", () => {
-    // 50%: metade das porções a preço de cada canal
-    expect(inicio.fatWhatsapp).toBe(Math.round(26 * 0.5 * 3990) + Math.round(39 * 0.5 * 7490) + Math.round(13 * 0.5 * 9490));
+  it("faturamento dividido entre os canais", () => {
+    // 50% direto, 50% iFood, 0% 99: metade das porções a preço de cada canal
+    expect(inicio.fat99).toBe(0);
+    expect(inicio.fatDireto).toBe(Math.round(26 * 0.5 * 3990) + Math.round(39 * 0.5 * 7490) + Math.round(13 * 0.5 * 9490));
     expect(inicio.fatIfood).toBe(Math.round(26 * 0.5 * 4490) + Math.round(39 * 0.5 * 7990) + Math.round(13 * 0.5 * 9990));
   });
 
   it("lucro fecha com as parcelas e mensalidade só acima do limite", () => {
     const x = inicio;
     expect(x.mensalidade).toBe(x.fatIfood > 180000 ? 11000 : 0);
-    expect(x.lucro).toBe(x.receita - x.ingredientes - x.embalagens - x.maoDeObra - x.taxasIfood - x.custoEntregas - x.das - x.divulgacao - x.outrosFixos - x.mensalidade);
+    expect(x.lucro).toBe(x.receita - x.ingredientes - x.embalagens - x.maoDeObra - x.taxasIfood - x.taxas99 - x.custoEntregas - x.das - x.divulgacao - x.outrosFixos - x.mensalidade);
     expect(x.familia).toBe(x.lucro + x.maoDeObra);
   });
 
