@@ -1,5 +1,6 @@
 // Regras do pedido pelo site. As mesmas funções rodam no navegador (para avisar cedo) e na rota do pedido (que decide).
 import { baixaEstoque } from "./calc";
+import { fimDeSemana } from "./format";
 import type { EntregaSite, Ponto } from "./entrega";
 import type { Categoria, Endereco, FormaPagamento, Loja, Pedido, Produto, TempoEntrega } from "./types";
 
@@ -18,9 +19,17 @@ export interface ItemSite {
   descricao?: string;
 }
 
-export interface DadosSite {
+// Estoque de um fim de semana (sexta = fds): cada um tem a sua panela e os seus pedidos.
+export interface EstoqueFds {
+  fds: string;
   itens: ItemSite[];
-  restaG: number; // feijoada que ainda sai da panela do fim de semana
+  restaG: number;
+}
+
+export interface DadosSite {
+  itens: ItemSite[]; // vitrine: esgotado só se esgotou em todos os fins de semana que dá pra pedir
+  restaG: number; // vitrine: o maior que sobra entre eles
+  estoques: EstoqueFds[]; // de hoje (loja aberta) e de cada fim de semana com horário pra agendar
   taxaEntrega: number; // fixa, das premissas: vale quando entrega.ativo é false
   entrega: EntregaSite;
   loja: Loja;
@@ -42,6 +51,20 @@ export function cardapioSite(produtos: Produto[], pedidosFds: Pedido[], restaG: 
       return { id: p.id, nome: p.nome, categoria: p.categoria, preco: p.precoWhatsapp, pesoG: p.pesoFeijoadaG, esgotado, ...(livre !== undefined && { livre }), ...(p.descricao && { descricao: p.descricao }) };
     });
 }
+
+// Vitrine com vários fins de semana: o item aparece se algum deles ainda tem. Quem decide é o dia escolhido.
+export function combinarEstoques(estoques: EstoqueFds[]): Pick<DadosSite, "itens" | "restaG"> {
+  if (!estoques.length) return { itens: [], restaG: 0 };
+  const itens = estoques[0].itens.map((i) => {
+    const doItem = estoques.map((e) => e.itens.find((x) => x.id === i.id)).filter((x) => x !== undefined);
+    const livres = doItem.map((x) => x.livre).filter((x) => x !== undefined);
+    return { ...i, esgotado: doItem.every((x) => x.esgotado), ...(livres.length && { livre: Math.max(...livres) }) };
+  });
+  return { itens, restaG: Math.max(...estoques.map((e) => e.restaG)) };
+}
+
+// Estoque do fim de semana do dia (o da entrega). Sem esse fim de semana carregado, vale a vitrine.
+export const estoqueDoDia = (d: Pick<DadosSite, "itens" | "restaG" | "estoques">, dia: string) => d.estoques.find((e) => e.fds === fimDeSemana(dia)) ?? d;
 
 export type Carrinho = Record<string, number>; // produtoId → quantidade
 

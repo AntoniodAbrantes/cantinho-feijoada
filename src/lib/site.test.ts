@@ -83,3 +83,25 @@ describe("dados do cliente", () => {
     expect(mascaraTelefone("(83) 99824-40991234")).toBe("(83) 99824-4099");
   });
 });
+
+describe("estoque por fim de semana", () => {
+  const item = (id: string, esgotado: boolean, livre?: number) => ({ id, nome: id, categoria: "feijoada" as const, preco: 1000, pesoG: 400, esgotado, ...(livre !== undefined && { livre }) });
+  const esse = { fds: "2026-12-18", restaG: 0, itens: [item("individual", true), item("coca", false, 2)] };
+  const proximo = { fds: "2026-12-25", restaG: 8000, itens: [item("individual", false), item("coca", false, 5)] };
+
+  it("vitrine: esgotado só se esgotou em todos; sobra e bebida livre pelo maior", async () => {
+    const { combinarEstoques } = await import("./site");
+    expect(combinarEstoques([esse, proximo])).toEqual({ restaG: 8000, itens: [item("individual", false), item("coca", false, 5)] });
+    expect(combinarEstoques([esse]).itens[0].esgotado).toBe(true);
+    expect(combinarEstoques([])).toEqual({ itens: [], restaG: 0 });
+  });
+
+  it("o dia da entrega escolhe o estoque do fim de semana dele", async () => {
+    const { estoqueDoDia, erroCarrinho } = await import("./site");
+    const d = { itens: [], restaG: 0, estoques: [esse, proximo] };
+    expect(estoqueDoDia(d, "2026-12-20")).toBe(esse); // domingo é do fim de semana da sexta
+    expect(estoqueDoDia(d, "2026-12-26")).toBe(proximo);
+    expect(erroCarrinho({ individual: 1 }, estoqueDoDia(d, "2026-12-19").itens, estoqueDoDia(d, "2026-12-19").restaG)).toMatch(/esgotou/);
+    expect(erroCarrinho({ individual: 1 }, estoqueDoDia(d, "2026-12-26").itens, estoqueDoDia(d, "2026-12-26").restaG)).toBeNull();
+  });
+});

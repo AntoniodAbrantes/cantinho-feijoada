@@ -275,4 +275,27 @@ describe("App Check em produção", () => {
     const [p] = (await db.collection("pedidos").get()).docs;
     expect((await db.doc("fidelidade/83955554444").get()).data()).toEqual({ selos: { [p.id]: { em: p.get("criadoEm"), g: 400, s: "caminho" } }, nome: "Maria Souza", bairro: "Cabo Branco" });
   });
+
+  it("cada fim de semana tem o seu estoque: esgotou neste, dá pra agendar no próximo", async () => {
+    const sabado = Date.parse("2026-12-19T12:00:00-03:00"); // loja aberta pelo horário
+    const horario = { inicio: "10:00", fim: "14:00" };
+    await db.doc("config/loja").set({ modo: "auto", horarios: { sexta: horario, sabado: horario, domingo: horario } });
+    // A panela (24 kg) já foi toda neste fim de semana: 60 individuais pra sábado.
+    const ind = seed.produtos.find((x) => x.id === "feijoada-individual")!;
+    await db.collection("pedidos").add({
+      canal: "whatsapp", status: "feito", dia: "2026-12-19", fimDeSemana: "2026-12-18", criadoEm: sabado - 86_400_000, cliente: "", bairro: "", obs: "", producaoId: "",
+      itens: [{ produtoId: ind.id, nome: ind.nome, categoria: "feijoada", qtd: 60, preco: 3990, custo: 1677, maoDeObra: 400, pesoG: 400 }],
+      desconto: { tipo: "valor", informado: 0, motivo: "" }, taxaEntrega: 0, custoEntrega: 0, pagamento: "pix", taxas: { comissaoBp: 0, onlineBp: 0, base: "liquido", pagamentoBp: 0 },
+    });
+
+    const { carregarSite } = await import("@/lib/servidor/cardapio");
+    const site = await carregarSite(sabado);
+    expect(site.estoques.map((e) => [e.fds, e.restaG])).toEqual([["2026-12-18", 0], ["2026-12-25", 24000]]);
+    expect(site.estoques[0].itens.find((i) => i.id === ind.id)!.esgotado).toBe(true);
+    expect(site.itens.find((i) => i.id === ind.id)!.esgotado).toBe(false); // na vitrine aparece: dá pra agendar
+
+    await expect(criarPedido({ [ind.id]: 1 }, cliente, "10.7.7.7", sabado)).rejects.toMatchObject({ status: 409 });
+    const r = await criarPedido({ [ind.id]: 1 }, { ...cliente, agendado: Date.parse("2026-12-25T10:00:00-03:00") }, "10.7.7.8", sabado);
+    expect(r.numero).toBe(1);
+  });
 });

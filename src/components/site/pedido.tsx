@@ -7,10 +7,10 @@ import { ACOMPANHAMENTOS } from "@/data/fotos";
 import { ehSimples } from "@/lib/types";
 import { iniciarAppCheck, tokenAppCheck } from "@/lib/appcheck-cliente";
 import { linkWhatsapp } from "@/lib/contato";
-import { brl, dataBr, horaLocal, nomeDia } from "@/lib/format";
+import { brl, dataBr, diaLocal, horaLocal, nomeDia } from "@/lib/format";
 import { AGENDA, horariosAgenda, lojaAberta, textoFechado, textoHorario, type Horario } from "@/lib/loja";
 import {
-  NOME_PAGAMENTO, PAGAMENTOS, erroCarrinho, errosCliente, mascaraTelefone, subtotal,
+  NOME_PAGAMENTO, PAGAMENTOS, erroCarrinho, errosCliente, estoqueDoDia, mascaraTelefone, subtotal,
   type Carrinho, type CampoCliente, type DadosCliente, type DadosSite, type ItemSite,
 } from "@/lib/site";
 import { botaoPrincipal } from "./estilo";
@@ -307,9 +307,25 @@ const ORDEM: Etapa[] = ["carrinho", "dados", "revisao"];
 
 function Checkout({ etapa, setEtapa, dados }: { etapa: Etapa; setEtapa: (e: Etapa | null) => void; dados: DadosSite }) {
   const { qtd, limpar, aberta, agenda } = usePedido();
-  // 0 = pra agora. Loja fechada: só agendado, começa na primeira faixa livre.
-  const [quando, setQuando] = useState(() => (aberta ? 0 : (agenda[0]?.inicio ?? 0)));
-  const erroQuando = quando ? (agenda.some((h) => h.inicio === quando) ? "" : "Esse horário não dá mais. Escolhe outro.") : aberta ? "" : "Escolhe o horário da entrega.";
+  // 0 = pra agora. Loja fechada: só agendado. Começa no primeiro horário em que o carrinho cabe no estoque
+  // daquele fim de semana (cada fim de semana tem a sua panela).
+  const cabe = (q: number) => erroCarrinho(qtd, ...estoque(q)) === null;
+  const estoque = (q: number) => {
+    const e = estoqueDoDia(dados, q ? diaLocal(q) : diaLocal());
+    return [e.itens, e.restaG] as const;
+  };
+  const [quando, setQuando] = useState(() => {
+    const opcoes = [...(aberta ? [0] : []), ...agenda.map((h) => h.inicio)];
+    return opcoes.find(cabe) ?? opcoes[0] ?? 0;
+  });
+  const erroDia = erroCarrinho(qtd, ...estoque(quando)); // o que vale no envio: o estoque do dia escolhido
+  const erroQuando = quando
+    ? agenda.some((h) => h.inicio === quando)
+      ? erroDia ? `${erroDia} Escolhe outro dia.` : ""
+      : "Esse horário não dá mais. Escolhe outro."
+    : aberta
+      ? erroDia ? `${erroDia} Dá pra agendar pra outro dia.` : ""
+      : "Escolhe o horário da entrega.";
   const [cliente, setCliente] = useState<DadosCliente>(() => ({ ...clienteVazio, ...ler<Partial<DadosCliente>>(K_CLIENTE), trocoPara: 0, obs: "" }));
   const [tentou, setTentou] = useState(false);
   const [enviando, setEnviando] = useState(false);
@@ -343,6 +359,7 @@ function Checkout({ etapa, setEtapa, dados }: { etapa: Etapa; setEtapa: (e: Etap
   const erroEntrega = !ativo || taxa.estado === "ok" ? "" : MSG_ENTREGA[taxa.estado] ?? (taxa.estado === "erro" ? taxa.msg : "");
   const setLocal = useCallback((local?: Ponto) => setCliente((c) => ({ ...c, local })), []);
   const preencher = useCallback((campos: Partial<Endereco>, local?: Ponto) => setCliente((c) => ({ ...c, endereco: { ...c.endereco, ...campos }, ...(local && { local }) })), []);
+  // No carrinho ainda não tem dia: vale a vitrine (algum fim de semana tem). Depois, o dia escolhido (erroQuando).
   const erroItens = erroCarrinho(qtd, dados.itens, dados.restaG);
   const erros = errosCliente(cliente, total);
   const passo = ORDEM.indexOf(etapa);
@@ -603,7 +620,8 @@ function EtapaDados({ cliente: c, setCliente, erros, total, selos, children }: {
 
 // Pra agora ou numa faixa de 30 min. Loja fechada: só agendado.
 function Quando({ aberta, agenda, valor, onChange, erro }: { aberta: boolean; agenda: Horario[]; valor: number; onChange: (v: number) => void; erro: string }) {
-  if (!agenda.length && aberta) return null;
+  // Só "agora": sem escolha, mas o aviso de estoque do dia ainda aparece.
+  if (!agenda.length && aberta) return erro ? <p role="alert" className="font-semibold text-prejuizo">{erro}</p> : null;
   const dias = [...new Set(agenda.map((h) => h.dia))];
   return (
     <Campo rotulo="Quando?">
