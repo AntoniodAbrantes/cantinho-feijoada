@@ -159,13 +159,11 @@ export function PedirDeNovo() {
   );
 }
 
-// Com a loja vendendo, "Pedir agora"/"Agendar pedido" já fica na barra fixa de baixo: aqui só aparece com tudo fechado.
 export function BotaoAbertura() {
-  const { vende } = usePedido();
-  if (vende) return null;
+  const { aberta, vende } = usePedido();
   return (
-    <a href="#cardapio" className={cx(botaoPrincipal, "min-h-16 w-full text-2xl")}>
-      Ver o cardápio
+    <a id="botao-abertura" href="#cardapio" className={cx(botaoPrincipal, "min-h-16 w-full text-2xl")}>
+      {aberta ? "Pedir agora" : vende ? "Agendar pedido" : "Ver o cardápio"}
     </a>
   );
 }
@@ -259,10 +257,11 @@ function Quantidade({ i, grande }: { i: ItemSite; grande?: boolean }) {
 function BarraPedido() {
   const { dados, aberta, vende, qtd, abrir } = usePedido();
   const n = Object.values(qtd).reduce((s, q) => s + q, 0);
-  // Carrinho vazio: a abertura já tem o "Pedir agora"; a barra só entra depois de rolar.
+  // Carrinho vazio: a abertura já tem o "Pedir agora"; a barra só entra quando esse botão sai da tela (sem dois iguais).
   const [rolou, setRolou] = useState(false);
   useEffect(() => {
-    const ver = () => setRolou(window.scrollY > window.innerHeight * 0.6);
+    const botao = document.getElementById("botao-abertura");
+    const ver = () => setRolou(botao ? botao.getBoundingClientRect().bottom < 0 : window.scrollY > window.innerHeight * 0.6);
     ver();
     window.addEventListener("scroll", ver, { passive: true });
     return () => window.removeEventListener("scroll", ver);
