@@ -16,6 +16,8 @@
     "cozinha:espelho:emulador": "FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 GCLOUD_PROJECT=demo-cantinho tsx scripts/cozinha-espelho.mts",
     "fidelidade:resumo": "tsx --env-file-if-exists=.env.local scripts/fidelidade-resumo.mts",
     "fidelidade:resumo:emulador": "FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 GCLOUD_PROJECT=demo-cantinho tsx scripts/fidelidade-resumo.mts",
+    "fechamento:migrar": "tsx --env-file-if-exists=.env.local scripts/fechamento-migrar.mts",
+    "fechamento:migrar:emulador": "FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 GCLOUD_PROJECT=demo-cantinho tsx scripts/fechamento-migrar.mts",
     "fidelidade:teste": "FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 GCLOUD_PROJECT=demo-cantinho tsx scripts/fidelidade-teste.mts",
     "usuario:emulador": "FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 GCLOUD_PROJECT=demo-cantinho tsx scripts/usuario.mts",
     "test": "vitest run src",

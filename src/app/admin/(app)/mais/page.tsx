@@ -12,7 +12,7 @@ import { IconSeta } from "@/components/icons";
 
 const SECOES = [
   { href: "/admin/ao-vivo", t: "Pedidos ao vivo", d: "Pedidos do site chegando, com alarme" },
-  { href: "/admin/mais/fechamento", t: "Fechar o dia", d: "Conferir com o iFood, a 99 e o caixa" },
+  { href: "/admin/mais/fechamento", t: "Fechamento", d: "Dia, fim de semana e mês: bateu, valeu a pena, sobrou quanto" },
   { href: "/admin/mais/loja", t: "Loja no site", d: "Abrir, fechar e horários" },
   { href: "/admin/mais/cupons", t: "Cupons", d: "Cupons de desconto do site: criar, pausar e ver os usos" },
   { href: "/admin/mais/fidelidade", t: "Fidelidade", d: "Selo do Cantinho: clientes, selos, prêmios e ajustes" },

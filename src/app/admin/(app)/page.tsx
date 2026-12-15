@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { brl, dataBr, kg, nomeDia, pctFmt } from "@/lib/format";
 import { porCanal, porProduto, porDia, resumo } from "@/lib/painel";
-import { ajusteApps, comAjuste } from "@/lib/fechamento";
+import { comMarketing99 } from "@/lib/fechamento";
 import { caixaVendas } from "@/lib/pagamento";
 import { abaixoDoMinimo, nomeCurto, potesUsados } from "@/lib/estoque";
 import { panela } from "@/lib/pedido";
@@ -17,15 +17,15 @@ export default function PainelPage() {
   const { pedidos, compras, premissas, fechamentos, carregando } = useStore();
   const per = usePeriodo();
   const { hoje, periodo } = per;
-  const lista = pedidos.filter((p) => per.dentro(p.dia));
-  // Dia fechado com o painel do app: taxas e marketing reais no lugar dos estimados.
-  const aj = ajusteApps(pedidos, fechamentos, per.dentro);
-  const r = comAjuste(resumo(lista), { taxas: aj.ifood.taxas + aj.food99.taxas, marketing: aj.ifood.marketing + aj.food99.marketing });
-  const est = porCanal(lista);
-  const canais = { ...est, ifood: comAjuste(est.ifood, aj.ifood), food99: comAjuste(est.food99, aj.food99) };
-  // Conferido: todo dia com venda do app no período tem o fechamento com os números do app.
-  const conferido = (c: "ifood" | "food99") => est[c].pedidos > 0 && lista.filter((p) => p.canal === c).every((p) => aj[c].dias.has(p.dia));
-  const fechouHoje = fechamentos.some((f) => f.id === hoje && f.fechado);
+  // Dia com o marketing da 99 informado no fechamento: ele entra no lugar do lançado nos pedidos.
+  const lista = comMarketing99(pedidos.filter((p) => per.dentro(p.dia)), fechamentos);
+  const r = resumo(lista);
+  const canais = porCanal(lista);
+  // Conferido: todo dia com venda do app no período está fechado.
+  const fechados = new Set(fechamentos.filter((f) => f.tipo === "dia" && f.fechadoEm).map((f) => f.de));
+  const conferido = (c: "ifood" | "food99") => canais[c].pedidos > 0 && lista.filter((p) => p.canal === c && conta(p.status)).every((p) => fechados.has(p.dia));
+  const fechouHoje = fechados.has(hoje);
+  const vendeuHoje = pedidos.some((p) => p.dia === hoje && conta(p.status));
   const usaEstimativa = !carregando && (premissas.rendimentoG.estimativa || (canais.ifood.pedidos > 0 && premissas.ifoodComissaoBp.estimativa) || (canais.food99.pedidos > 0 && premissas.food99TaxaBp.estimativa));
 
   return (
@@ -44,10 +44,12 @@ export default function PainelPage() {
 
       <AlertaPotes />
 
-      <Link href="/admin/mais/fechamento" className="flex min-h-12 items-center justify-between gap-3 rounded-[var(--radius-ctl)] bg-brasa px-4 font-semibold active:bg-tisna lg:col-span-2">
-        <span className={fechouHoje ? "text-lucro" : "text-creme-2"}>{fechouHoje ? "Dia de hoje fechado" : "Fechar o dia"}</span>
-        <span className="text-milho">{fechouHoje ? "Ver" : "Conferir"}</span>
-      </Link>
+      {vendeuHoje && (
+        <Link href={`/admin/mais/fechamento?aba=dia&dia=${hoje}`} className="flex min-h-12 items-center justify-between gap-3 rounded-[var(--radius-ctl)] bg-brasa px-4 font-semibold active:bg-tisna lg:col-span-2">
+          <span className={fechouHoje ? "text-lucro" : "text-creme-2"}>{fechouHoje ? "Dia de hoje fechado" : "Fechar o dia"}</span>
+          <span className="text-milho">{fechouHoje ? "Ver" : "Conferir"}</span>
+        </Link>
+      )}
 
       <div className="lg:col-span-2">
         <FiltroPeriodo p={per} />

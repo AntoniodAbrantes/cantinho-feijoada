@@ -95,6 +95,17 @@ describe("regras", () => {
     await assertFails(getDoc(doc(cozinha(), "mcp_logs/l1")));
   });
 
+  it("fechamentos: só o dono lê e escreve", async () => {
+    const f = { tipo: "dia", de: "2026-12-12", ate: "2026-12-12", informado: { pix: 1000 }, fechadoEm: null };
+    await assertSucceeds(setDoc(doc(dono(), "fechamentos/dia-2026-12-12"), f));
+    await assertSucceeds(getDoc(doc(dono(), "fechamentos/dia-2026-12-12")));
+    await assertSucceeds(deleteDoc(doc(dono(), "fechamentos/dia-2026-12-12")));
+    await assertFails(getDoc(doc(cozinha(), "fechamentos/dia-2026-12-12")));
+    await assertFails(setDoc(doc(cozinha(), "fechamentos/dia-2026-12-13"), f));
+    await assertFails(getDoc(doc(anonimo(), "fechamentos/dia-2026-12-12")));
+    await assertFails(setDoc(doc(outro(), "fechamentos/dia-2026-12-13"), f));
+  });
+
   it("pedido inválido é recusado", async () => {
     await assertFails(setDoc(doc(dono(), "pedidos/p3"), { ...pedido, canal: "balcao" }));
     await assertFails(setDoc(doc(dono(), "pedidos/p4"), { ...pedido, status: "sumiu" }));

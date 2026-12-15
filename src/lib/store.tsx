@@ -40,7 +40,7 @@ interface Dados {
   estoque: ConfigEstoque | null; // null = estoque de potes ainda não começou
   fidelidade: ClienteFidelidade[]; // só quem teve ajuste manual de selo
   cupons: Cupom[];
-  fechamentos: Fechamento[]; // conferência de cada dia (fechamentos/{dia})
+  fechamentos: Fechamento[]; // fechamentos/{dia-…, fds-…, mes-…}
   cfgFidelidade: ConfigFidelidade;
   tempo: TempoEntrega;
 }

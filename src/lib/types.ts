@@ -380,29 +380,38 @@ export interface Apelido {
   categoria: CategoriaCompra;
 }
 
-// fechamentos/{aaaa-mm-dd}: conferência do dia com o que os apps e o caixa mostram.
-// O que o app mostra no painel dele (centavos). liquido null = calculado (bruto − marketing − taxas).
-export interface FechamentoApp {
-  pedidos: number;
-  bruto: number;
-  marketing: number;
-  taxas: number;
-  liquido: number | null;
+// fechamentos/{dia-aaaa-mm-dd | fds-<sexta> | mes-aaaa-mm}: o que foi digitado, e, ao fechar, a foto das contas.
+// Valores em centavos. null = não digitado.
+export interface InformadoDia {
+  ifood: number | null; // total de vendas do dia no app
+  food99: number | null;
+  marketing99: number | null; // despesas com marketing da 99 no dia: troca o marketing dos pedidos 99 do dia
+  maquininha: number | null; // débito + crédito
+  pix: number | null;
+  dinheiro: number | null;
 }
-// Recebido de verdade no dia, por forma de pagamento (centavos).
-export interface FechamentoDireto {
-  pix: number;
-  dinheiro: number;
-  debito: number;
-  credito: number;
+export interface InformadoMes {
+  das: number;
+  mensalidadeIfood: number;
+  divulgacao: number;
+  outrosFixos: number;
+  recebidoIfood: number | null;
+  recebido99: number | null;
+  cenarioId: string | null; // cenário da Projeção pra comparar
 }
+export type TipoFechamento = "dia" | "fds" | "mes";
 export interface Fechamento {
-  id: string; // = dia
-  apps: Partial<Record<"ifood" | "food99", FechamentoApp>>;
-  diretos: Partial<Record<"site" | "whatsapp", FechamentoDireto>>;
-  fechado: boolean;
-  fechadoEm: number | null;
+  id: string;
+  tipo: TipoFechamento;
+  de: string; // aaaa-mm-dd
+  ate: string;
+  informado: Partial<InformadoDia> | Partial<InformadoMes>;
+  fechadoEm: number | null; // null = aberto (só o que foi digitado)
   fechadoPor: string | null; // e-mail de quem fechou
+  chave: string | null; // hash dos pedidos e compras do período na hora de fechar
+  itens: Record<string, string> | null; // "p:<id>" / "c:<id>" / "x:<id>" → hash de cada um, pro "Ver diferença"
+  snapshot: Record<string, unknown> | null; // números calculados na hora de fechar
+  estimativa: boolean; // alguma conta usou premissa a confirmar
 }
 
 export interface Cenario {
