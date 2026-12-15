@@ -1,8 +1,9 @@
 // Fotos reais do Cantinho. Ponha o arquivo em public/fotos/ e o caminho aqui (ex.: "/fotos/feijoada.jpg").
 // Sem foto (null), a seção fica só na tipografia. Nada de foto gerada por IA nem de banco de imagens.
 // Originais em midias-brutas/ (fora do git e do deploy). O next/image serve WebP/AVIF no tamanho da tela.
-export const FOTOS: Record<"marmitas" | "cantinho2012", string | null> = {
+export const FOTOS: Record<"marmitas" | "marmitasLarga" | "cantinho2012", string | null> = {
   marmitas: "/fotos/marmitas.jpg", // "O que vai na feijoada" e prévia do link
+  marmitasLarga: "/fotos/marmitas-larga.jpg", // faixa do cardápio
   cantinho2012: null, // "A história"
 };
 

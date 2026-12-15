@@ -72,11 +72,11 @@ function dadosEstruturados(dados: DadosSite | null) {
   };
 }
 
-function Foto({ src, alt, legenda, quadrada }: { src: string | null; alt: string; legenda?: string; quadrada?: boolean }) {
+function Foto({ src, alt, legenda, aspecto = "aspect-[4/5]" }: { src: string | null; alt: string; legenda?: string; aspecto?: string }) {
   if (!src) return null;
   return (
     <figure className="flex flex-col gap-2">
-      <div className={`relative overflow-hidden rounded-[var(--radius-card)] ${quadrada ? "aspect-square" : "aspect-[4/5]"}`}>
+      <div className={`relative overflow-hidden rounded-[var(--radius-card)] ${aspecto}`}>
         <Image src={src} alt={alt} fill sizes="(max-width: 640px) 100vw, 576px" className="object-cover" />
       </div>
       {legenda && <figcaption className="text-creme-3">{legenda}</figcaption>}
@@ -127,6 +127,9 @@ export default async function Site() {
           <p className={`${rotulo} mb-2 text-milho`}>Cardápio</p>
           <h2 className="mb-3 font-display text-[52px] uppercase leading-[0.9]">Escolhe a sua</h2>
           <p className="mb-8 text-xl text-creme-2">A completa vai com arroz, couve, farofa, abacaxi e torresmo. A simples vem sem arroz e sem farofa.</p>
+          <div className="mb-8">
+            <Foto src={FOTOS.marmitasLarga} alt="Potes de feijoada e bandejas com arroz, couve, torresmo e farofa, vistos de cima" aspecto="aspect-video" />
+          </div>
           <Cardapio />
         </section>
 
@@ -159,7 +162,7 @@ export default async function Site() {
             <p className={`${rotulo} mb-2 text-creme-3`}>Acompanha</p>
             <p className="font-display text-[34px] uppercase leading-none">Arroz, couve, farofa, abacaxi e torresmo</p>
           </div>
-          <Foto src={FOTOS.marmitas} alt="Marmitas individuais vistas de cima: potes de feijoada e bandejas com arroz, couve, torresmo e farofa" quadrada />
+          <Foto src={FOTOS.marmitas} alt="Marmitas individuais vistas de cima: potes de feijoada e bandejas com arroz, couve, torresmo e farofa" aspecto="aspect-square" />
         </section>
 
         {/* Como funciona */}
