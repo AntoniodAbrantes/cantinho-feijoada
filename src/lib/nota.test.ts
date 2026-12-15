@@ -162,13 +162,18 @@ describe("puxar das compras pra produção", () => {
     expect(insumosDaCompra(c)[0]).toMatchObject({ precoPago: 1300, custo: 1300, pesoPacoteG: 234 });
   });
 
-  it("período: depois da produção anterior até o dia desta, só feijoada com itens", () => {
+  it("período: depois da produção anterior até o dia desta, só feijoada (com itens ou à mão)", () => {
     const compra = (id: string, data: string, o: Partial<Compra> = {}): Compra => ({ ...compra26nov, id, data, ...o });
     const prod = (id: string, data: string): Producao => ({ id, data, rendimentoG: 1, rendimentoEstimativa: false, insumos: [] });
     const compras = [compra("a", "2026-11-19"), compra("b", "2026-11-26"), compra("c", "2026-11-27"), compra("d", "2026-11-25", { categoria: "embalagens" }), compra("e", "2026-11-25", { itens: undefined })];
     const p = prod("p2", "2026-11-26");
-    expect(comprasDoPeriodo(compras, [prod("p1", "2026-11-20"), p], p).map((c) => c.id)).toEqual(["b"]);
-    expect(comprasDoPeriodo(compras, [p], p).map((c) => c.id)).toEqual(["a", "b"]);
+    expect(comprasDoPeriodo(compras, [prod("p1", "2026-11-20"), p], p).map((c) => c.id)).toEqual(["b", "e"]);
+    expect(comprasDoPeriodo(compras, [p], p).map((c) => c.id)).toEqual(["a", "b", "e"]);
+  });
+
+  it("compra à mão (sem itens) vira um insumo só, pelo valor total", () => {
+    const c: Compra = { id: "m", data: "2026-12-15", descricao: "Abacaxi na feira", categoria: "ingredientes", valor: 8900, obs: "", semNota: true };
+    expect(insumosDaCompra(c)).toEqual([{ nome: "Abacaxi na feira", precoPago: 8900, pesoPacoteG: null, usadoG: null, custo: 8900, obs: "sem nota em 15/12/2026", compraId: "m" }]);
   });
 });
 

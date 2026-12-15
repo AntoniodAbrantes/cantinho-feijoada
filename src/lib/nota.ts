@@ -164,7 +164,8 @@ export function montarLancamento(linhas: LinhaNota[], nota: DadosNota, criadaEm:
 
 // Compras de ingredientes da feijoada com itens: as que a produção pode puxar.
 // Item marcado pro bolinho fica de fora (compra antiga juntava os dois).
-export const comprasDaFeijoada = (compras: Compra[]) => compras.filter((c) => c.categoria === "ingredientes" && c.itens?.some((i) => i.para !== "Bolinho"));
+// Lançada à mão (sem itens) também conta: vira um insumo só, pelo valor total.
+export const comprasDaFeijoada = (compras: Compra[]) => compras.filter((c) => c.categoria === "ingredientes" && (!c.itens?.length || c.itens.some((i) => i.para !== "Bolinho")));
 
 // As que entram por padrão: feitas depois da produção anterior até o dia desta.
 export function comprasDoPeriodo(compras: Compra[], producoes: Producao[], p: Producao) {
@@ -175,6 +176,7 @@ export function comprasDoPeriodo(compras: Compra[], producoes: Producao[], p: Pr
 // Itens da compra → insumos da produção, pelo que foi pago (já sem desconto).
 // Bandejas do mesmo produto viram um insumo só, com peso e valor somados.
 export function insumosDaCompra(c: Compra): Insumo[] {
+  if (!c.itens?.length) return [{ nome: c.descricao || "Compra", precoPago: c.valor, pesoPacoteG: null, usadoG: null, custo: c.valor, obs: `${c.semNota ? "sem nota" : "lançada à mão"} em ${dataBr(c.data)}`, compraId: c.id }];
   const porNome = new Map<string, Insumo>();
   for (const i of c.itens ?? []) {
     if (i.para === "Bolinho") continue;

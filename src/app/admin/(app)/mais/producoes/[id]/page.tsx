@@ -41,11 +41,18 @@ function Editor({ inicial }: { inicial: Producao }) {
     avisar("Produção salva. O custo do kg já vale pros próximos pedidos.");
   };
 
+  // Insumo grava na hora (só a lista de insumos): antes ficava esperando o "Salvar produção" e se perdia ao sair.
+  const gravarInsumos = (insumos: Insumo[], msg: string) => {
+    setP({ ...p, insumos });
+    lote([{ caminho: `producoes/${p.id}`, dados: { insumos } }]);
+    avisar(msg);
+  };
+
   const gravarInsumo = (i: Insumo) => {
     const insumos = [...p.insumos];
     if (aberto === -1) insumos.push(i);
     else insumos[aberto!] = i;
-    setP({ ...p, insumos });
+    gravarInsumos(insumos, "Insumo salvo.");
     setAberto(null);
   };
 
@@ -119,12 +126,12 @@ function Editor({ inicial }: { inicial: Producao }) {
         </div>
       )}
 
-      {aberto !== null && <EditorInsumo inicial={aberto === -1 ? vazio : p.insumos[aberto]} onSalvar={gravarInsumo} onTirar={aberto === -1 ? undefined : () => { setP({ ...p, insumos: p.insumos.filter((_, n) => n !== aberto) }); setAberto(null); }} onFechar={() => setAberto(null)} />}
+      {aberto !== null && <EditorInsumo inicial={aberto === -1 ? vazio : p.insumos[aberto]} onSalvar={gravarInsumo} onTirar={aberto === -1 ? undefined : () => { gravarInsumos(p.insumos.filter((_, n) => n !== aberto), "Insumo tirado."); setAberto(null); }} onFechar={() => setAberto(null)} />}
       {puxar && (
         <PuxarCompras
           p={p}
           onPuxar={(novos) => {
-            setP({ ...p, insumos: [...p.insumos, ...novos] });
+            gravarInsumos([...p.insumos, ...novos], novos.length > 1 ? `${novos.length} insumos salvos.` : "Insumo salvo.");
             setPuxar(false);
           }}
           onFechar={() => setPuxar(false)}
@@ -174,7 +181,7 @@ function EditorInsumo({ inicial, onSalvar, onTirar, onFechar }: { inicial: Insum
   );
 }
 
-// Compras lançadas pela nota → insumos. Já vêm marcadas as do período desta produção.
+// Compras de ingredientes (pela nota ou à mão) → insumos. Já vêm marcadas as do período desta produção.
 function PuxarCompras({ p, onPuxar, onFechar }: { p: Producao; onPuxar: (i: Insumo[]) => void; onFechar: () => void }) {
   const { compras, producoes } = useStore();
   const jaTem = new Set(p.insumos.map((i) => i.compraId));
@@ -186,7 +193,7 @@ function PuxarCompras({ p, onPuxar, onFechar }: { p: Producao; onPuxar: (i: Insu
     <Folha aberta onFechar={onFechar} titulo="Puxar das compras">
       <div className="flex max-h-[60dvh] flex-col gap-1 overflow-y-auto">
         {perto.length === 0 ? (
-          <p className="text-creme-2">Nenhuma compra de ingredientes da feijoada lançada pela nota perto de {dataBr(p.data)}.</p>
+          <p className="text-creme-2">Nenhuma compra de ingredientes da feijoada lançada perto de {dataBr(p.data)}.</p>
         ) : (
           perto.map((c) =>
             jaTem.has(c.id) ? (
