@@ -117,7 +117,7 @@ export default async function Site() {
             <PedirDeNovo />
           </div>
           <div className="flex flex-col gap-6">
-            <VideoLoop nome={VIDEOS.abertura} alt="Marmitas do Cantinho: potes de feijoada e bandejas com arroz, couve, torresmo e farofa" prioridade />
+            <VideoLoop nome={VIDEOS.abertura} alt="Marmitas do Cantinho na mesa e a feijoada sendo mexida no caldeirão" prioridade />
             <BotaoAbertura />
           </div>
         </section>

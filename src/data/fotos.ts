@@ -9,7 +9,7 @@ export const FOTOS: Record<"marmitas" | "marmitasLarga" | "cantinho2012", string
 
 // Vídeos em public/videos/<nome>.webm|.mp4 e o poster <nome>.jpg (quadro do próprio vídeo).
 export const VIDEOS = {
-  abertura: "marmitas", // passando pelos potes e bandejas
+  abertura: "abertura", // marmitas na mesa e depois a feijoada sendo mexida no caldeirão
   embalagem: "embalagem", // fechando a sacola, em "Como funciona"
 };
 
