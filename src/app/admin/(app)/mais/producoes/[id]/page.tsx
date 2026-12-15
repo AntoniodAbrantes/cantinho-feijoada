@@ -21,6 +21,7 @@ export default function Pagina() {
   return <Editor key={p.id} inicial={p} />;
 }
 
+const qtd = (i: Insumo, v: number) => (i.unidade ? `${v} un` : kg(v));
 const vazio: Insumo = { nome: "", precoPago: 0, pesoPacoteG: null, usadoG: null, custo: 0, obs: "" };
 const campoData = "min-h-12 w-full rounded-[var(--radius-ctl)] border border-linha bg-carvao px-3 text-lg text-creme focus:border-milho focus:outline-none";
 
@@ -92,7 +93,7 @@ function Editor({ inicial }: { inicial: Producao }) {
                 <span className="flex-1">
                   <span className="block">{i.nome || "Sem nome"}</span>
                   <span className="block text-sm text-creme-3">
-                    {i.pesoPacoteG && i.usadoG ? `${kg(i.usadoG)} de pacote ${kg(i.pesoPacoteG)} a ${brl(i.precoPago)}` : [i.pesoPacoteG && kg(i.pesoPacoteG), i.obs].filter(Boolean).join(" · ") || "valor inteiro"}
+                    {i.pesoPacoteG && i.usadoG ? i.unidade ? `${i.usadoG} un (${i.pesoPacoteG} por ${brl(i.precoPago)})` : `${kg(i.usadoG)} de pacote ${kg(i.pesoPacoteG)} a ${brl(i.precoPago)}` : [i.pesoPacoteG && qtd(i, i.pesoPacoteG), i.obs].filter(Boolean).join(" · ") || "valor inteiro"}
                   </span>
                 </span>
                 <span className={i.custo ? "num font-semibold" : "num text-milho"}>{i.custo ? brl(i.custo) : "a preencher"}</span>
@@ -160,14 +161,34 @@ function EditorInsumo({ inicial, onSalvar, onTirar, onFechar }: { inicial: Insum
     <Folha aberta onFechar={onFechar} titulo={inicial.nome || "Novo insumo"}>
       <div className="flex flex-col gap-4">
         <Texto rotulo="O que foi comprado" valor={i.nome} onChange={(nome) => setI({ ...i, nome })} />
-        <Valor rotulo="Preço pago (do pacote)" valor={i.precoPago} onChange={(precoPago) => setI({ ...i, precoPago })} />
+        <Chips
+          rotulo="Comprado por"
+          valor={i.unidade ?? "kg"}
+          onChange={(u) => {
+            const novo: Insumo = { ...i, pesoPacoteG: null, usadoG: null }; // trocou kg ↔ unidade: as quantidades antigas não valem mais
+            if (u === "un") novo.unidade = "un";
+            else delete novo.unidade; // sem undefined: o Firestore recusa
+            setI(novo);
+          }}
+          opcoes={[{ v: "kg", t: "Peso (kg)" }, { v: "un", t: "Unidade" }]}
+        />
+        <Valor rotulo={i.unidade ? "Preço pago (pelo lote)" : "Preço pago (do pacote)"} valor={i.precoPago} onChange={(precoPago) => setI({ ...i, precoPago })} />
         <div className="grid grid-cols-2 gap-3">
-          <Valor rotulo="Peso do pacote" valor={i.pesoPacoteG ?? 0} onChange={(v) => setI({ ...i, pesoPacoteG: v || null })} prefixo="" sufixo="kg" casas={3} />
-          <Valor rotulo="Usado" valor={i.usadoG ?? 0} onChange={(v) => setI({ ...i, usadoG: v || null })} prefixo="" sufixo="kg" casas={3} />
+          {i.unidade ? (
+            <>
+              <Valor rotulo="Quantas vieram" valor={i.pesoPacoteG ?? 0} onChange={(v) => setI({ ...i, pesoPacoteG: v || null })} prefixo="" sufixo="un" casas={0} />
+              <Valor rotulo="Usadas" valor={i.usadoG ?? 0} onChange={(v) => setI({ ...i, usadoG: v || null })} prefixo="" sufixo="un" casas={0} />
+            </>
+          ) : (
+            <>
+              <Valor rotulo="Peso do pacote" valor={i.pesoPacoteG ?? 0} onChange={(v) => setI({ ...i, pesoPacoteG: v || null })} prefixo="" sufixo="kg" casas={3} />
+              <Valor rotulo="Usado" valor={i.usadoG ?? 0} onChange={(v) => setI({ ...i, usadoG: v || null })} prefixo="" sufixo="kg" casas={3} />
+            </>
+          )}
         </div>
         <p className="text-creme-2">
           Custo na produção: <span className="font-display text-xl text-creme">{brl(custo)}</span>
-          <span className="block text-sm text-creme-3">Sem peso, conta o preço inteiro.</span>
+          <span className="block text-sm text-creme-3">{i.unidade ? "Ex.: 3 por R$ 10,00 e usou 6: conta R$ 20,00. Sem quantidade, conta o preço inteiro." : "Sem peso, conta o preço inteiro."}</span>
         </p>
         <Texto rotulo="Observação" valor={i.obs} onChange={(obs) => setI({ ...i, obs })} />
         <div className="grid grid-cols-2 gap-3">

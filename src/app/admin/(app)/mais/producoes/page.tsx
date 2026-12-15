@@ -29,7 +29,8 @@ export default function Producoes() {
       producoes.flatMap((p) =>
         p.insumos.map((i) => ({
           producao: dataBr(p.data), rendimento_kg: kgNum(p.rendimentoG), insumo: i.nome, preco_pago: reais(i.precoPago),
-          pacote_kg: i.pesoPacoteG ? kgNum(i.pesoPacoteG) : "", usado_kg: i.usadoG ? kgNum(i.usadoG) : "", custo: reais(i.custo), obs: i.obs,
+          pacote_kg: i.pesoPacoteG && !i.unidade ? kgNum(i.pesoPacoteG) : "", usado_kg: i.usadoG && !i.unidade ? kgNum(i.usadoG) : "",
+          pacote_un: i.unidade ? (i.pesoPacoteG ?? "") : "", usado_un: i.unidade ? (i.usadoG ?? "") : "", custo: reais(i.custo), obs: i.obs,
         })),
       ),
     );

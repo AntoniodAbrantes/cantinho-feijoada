@@ -98,8 +98,11 @@ function Planilha({ produtos, producoes, premissas, padrao }: { produtos: Produt
         nome: "Insumos",
         linhas: [
           [`Produção de ${dataBr(producao.data)}`],
-          ["Item", "Preço pago (R$)", "Peso do pacote (kg)", "Usado (kg)", "Custo (R$)"],
-          ...producao.insumos.map((i): Celula[] => [i.nome, emReais(i.precoPago), i.pesoPacoteG && i.pesoPacoteG / 1000, i.usadoG && i.usadoG / 1000, emReais(i.custo)]),
+          ["Item", "Preço pago (R$)", "Pacote (kg ou un)", "Usado (kg ou un)", "Custo (R$)"],
+          ...producao.insumos.map((i): Celula[] => {
+            const q = (v: number | null) => v && (i.unidade ? v : v / 1000);
+            return [i.unidade ? `${i.nome} (un)` : i.nome, emReais(i.precoPago), q(i.pesoPacoteG), q(i.usadoG), emReais(i.custo)];
+          }),
           [],
           ["Soma dos insumos", null, null, null, emReais(producao.insumos.reduce((s, i) => s + i.custo, 0))],
           ["Temperos", null, null, null, emReais(prem.temperos.valor)],
@@ -174,8 +177,8 @@ function Planilha({ produtos, producoes, premissas, padrao }: { produtos: Produt
             <tr>
               <Th fixa>Item</Th>
               <Th>Preço pago</Th>
-              <Th>Pacote (kg)</Th>
-              <Th>Usado (kg)</Th>
+              <Th>Pacote (kg/un)</Th>
+              <Th>Usado (kg/un)</Th>
               <Th>Custo</Th>
               <Th>
                 <span className="sr-only">Tirar</span>
@@ -192,10 +195,11 @@ function Planilha({ produtos, producoes, premissas, padrao }: { produtos: Produt
                   <CelulaValor rotulo={`Preço pago de ${i.nome}`} valor={i.precoPago} onChange={(precoPago) => mudarInsumo(n, { precoPago })} />
                 </Td>
                 <Td>
-                  <CelulaValor rotulo={`Peso do pacote de ${i.nome}`} valor={i.pesoPacoteG ?? 0} casas={3} onChange={(v) => mudarInsumo(n, { pesoPacoteG: v || null })} />
+                  <CelulaValor rotulo={`Peso do pacote de ${i.nome}`} valor={i.pesoPacoteG ?? 0} casas={i.unidade ? 0 : 3} onChange={(v) => mudarInsumo(n, { pesoPacoteG: v || null })} />
                 </Td>
                 <Td>
-                  <CelulaValor rotulo={`Usado de ${i.nome}`} valor={i.usadoG ?? 0} casas={3} onChange={(v) => mudarInsumo(n, { usadoG: v || null })} />
+                  <CelulaValor rotulo={`Usado de ${i.nome}`} valor={i.usadoG ?? 0} casas={i.unidade ? 0 : 3} onChange={(v) => mudarInsumo(n, { usadoG: v || null })} />
+                  {i.unidade && <span className="ml-1 text-sm text-creme-3">un</span>}
                 </Td>
                 <Td>
                   <span className="num">{brl(i.custo)}</span>

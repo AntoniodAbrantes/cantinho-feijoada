@@ -130,6 +130,7 @@ export interface Insumo {
   custo: number;
   obs: string;
   compraId?: string; // puxado de uma compra lançada pela nota
+  unidade?: "un"; // comprado por unidade (ex.: 3 abacaxis por R$ 10): pesoPacoteG e usadoG guardam quantas unidades, não gramas
 }
 
 // "encomenda": panela separada, só pros pedidos de encomenda que apontam pra ela. Ausente = fim de semana.
