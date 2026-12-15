@@ -159,11 +159,13 @@ export function PedirDeNovo() {
   );
 }
 
+// Com a loja vendendo, "Pedir agora"/"Agendar pedido" já fica na barra fixa de baixo: aqui só aparece com tudo fechado.
 export function BotaoAbertura() {
-  const { aberta, vende } = usePedido();
+  const { vende } = usePedido();
+  if (vende) return null;
   return (
     <a href="#cardapio" className={cx(botaoPrincipal, "min-h-16 w-full text-2xl")}>
-      {aberta ? "Pedir agora" : vende ? "Agendar pedido" : "Ver o cardápio"}
+      Ver o cardápio
     </a>
   );
 }
