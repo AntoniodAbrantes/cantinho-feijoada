@@ -7,3 +7,4 @@ service-account*.json
 node_modules
 .next
 SISTEMA.md
+midias-brutas/

@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import { Selo } from "@/components/ui";
 import { BotaoAbertura, Cardapio, PedirDeNovo, PedidoProvider, StatusLoja, UltimoPedido } from "@/components/site/pedido";
-import { FOTOS } from "@/data/fotos";
+import { VideoLoop } from "@/components/site/video";
+import { FOTOS, VIDEOS } from "@/data/fotos";
 import { EMAIL, INSTAGRAM, SITE, WHATSAPP, WHATSAPP_TEXTO, linkInstagram, linkWhatsapp } from "@/lib/contato";
 import { resumoFaixas } from "@/lib/entrega";
 import { brl } from "@/lib/format";
@@ -71,11 +72,11 @@ function dadosEstruturados(dados: DadosSite | null) {
   };
 }
 
-function Foto({ src, alt, legenda }: { src: string | null; alt: string; legenda?: string }) {
+function Foto({ src, alt, legenda, quadrada }: { src: string | null; alt: string; legenda?: string; quadrada?: boolean }) {
   if (!src) return null;
   return (
     <figure className="flex flex-col gap-2">
-      <div className="relative aspect-[4/5] overflow-hidden rounded-[var(--radius-card)]">
+      <div className={`relative overflow-hidden rounded-[var(--radius-card)] ${quadrada ? "aspect-square" : "aspect-[4/5]"}`}>
         <Image src={src} alt={alt} fill sizes="(max-width: 640px) 100vw, 576px" className="object-cover" />
       </div>
       {legenda && <figcaption className="text-creme-3">{legenda}</figcaption>}
@@ -116,7 +117,7 @@ export default async function Site() {
             <PedirDeNovo />
           </div>
           <div className="flex flex-col gap-6">
-            <Foto src={FOTOS.feijoada} alt="Feijoada do Cantinho" />
+            <VideoLoop nome={VIDEOS.abertura} alt="Marmitas do Cantinho: potes de feijoada e bandejas com arroz, couve, torresmo e farofa" prioridade />
             <BotaoAbertura />
           </div>
         </section>
@@ -158,6 +159,7 @@ export default async function Site() {
             <p className={`${rotulo} mb-2 text-creme-3`}>Acompanha</p>
             <p className="font-display text-[34px] uppercase leading-none">Arroz, couve, farofa, abacaxi e torresmo</p>
           </div>
+          <Foto src={FOTOS.marmitas} alt="Marmitas individuais vistas de cima: potes de feijoada e bandejas com arroz, couve, torresmo e farofa" quadrada />
         </section>
 
         {/* Como funciona */}
@@ -178,7 +180,7 @@ export default async function Site() {
                 Pix na hora, com QR code, ou na entrega: Pix, dinheiro, débito ou crédito.
               </Passo>
             </ol>
-            <Foto src={FOTOS.potes} alt="Potes da feijoada prontos para entrega" />
+            <VideoLoop nome={VIDEOS.embalagem} alt="Sacola do pedido sendo fechada com o adesivo do Cantinho" />
           </div>
         </section>
 

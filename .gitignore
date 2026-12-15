@@ -49,3 +49,6 @@ service-account*.json
 
 # documentação local do sistema (gerada, não versionar)
 SISTEMA.md
+
+# fotos e vídeos originais (pesados): só as versões otimizadas em public/fotos vão pro site
+midias-brutas/
